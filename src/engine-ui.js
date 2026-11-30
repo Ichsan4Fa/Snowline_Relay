@@ -190,7 +190,7 @@ function renderTx(msg) {
     if (c.active) {
       const g = msg.gaps[c.active];
       parts.push(`<div><span class="label">What came through here?</span>
-        <div class="opts" style="margin-top:6px">${g.options.map((o) => `<button type="button" class="opt" data-act="pick" data-word="${esc(o)}" aria-pressed="${c.fills[c.active] === o}">${esc(o)}</button>`).join("")}</div>
+        <div class="opts" style="margin-top:6px">${shuffled(S, msg.id + c.active, g.options).map((o) => `<button type="button" class="opt" data-act="pick" data-word="${esc(o)}" aria-pressed="${c.fills[c.active] === o}">${esc(o)}</button>`).join("")}</div>
         ${sayAgainHtml(msg)}</div>`);
     } else if (msg.gaps && Object.keys(msg.gaps).some((k) => c.level[k] < 3)) {
       parts.push('<p class="tip">Tap a word you wrote in to change it, or to ask for a repeat.</p>');
@@ -203,7 +203,7 @@ function renderTx(msg) {
     }
     if (msg.kind === "reply") {
       parts.push(`<div><span class="label">Your reply</span>
-        <div class="replies" style="margin-top:6px">${msg.replies.map((r) => `<button type="button" class="reply" data-act="reply" data-id="${r.id}" ${ready ? "" : "disabled"}>${esc(r.text)}</button>`).join("")}</div>
+        <div class="replies" style="margin-top:6px">${shuffled(S, msg.id, msg.replies, (r) => r.id).map((r) => `<button type="button" class="reply" data-act="reply" data-id="${r.id}" ${ready ? "" : "disabled"}>${esc(r.text)}</button>`).join("")}</div>
         ${wait ? `<div style="margin-top:6px">${wait}</div>` : ""}</div>`);
     }
     if (msg.kind === "news") parts.push(`<div class="row"><button class="btn" type="button" data-act="news">${esc(msg.button)}</button></div>`);
@@ -378,7 +378,7 @@ function doDay(id) {
     title = `Out to the ${site}`;
     if (S.flags.drop.ok) {
       fx = { fuel: 4, food: 3, battery: 2, warmth: -8 };
-      text = "The crate is half buried on the saddle, its orange flag snapping in the wind. Coal, oats, tinned fish, candles, and a charged battery pack.";
+      text = `The crate is half buried ${V(S, "drop").on}, its orange flag snapping in the wind. Coal, oats, tinned fish, candles, and a charged battery pack.`;
       if (S.trust >= 2) { fx.warmth += 10; text += " Taped to the lid: “Heard you’ve been reliable. Coffee’s on me. M.”"; }
       S.flags.crate = "got";
     } else {
@@ -391,7 +391,7 @@ function doDay(id) {
     S.flags.cacheDug = true;
     title = `The ${stake} stake`;
     fx = ok ? { fuel: 3, food: 1, warmth: -6 } : { warmth: -6 };
-    text = ok ? "Under the red stake, a tarp. Under the tarp, two cans of kerosene and a tin of biscuits, and a note in Aune’s hand: “For whoever’s next. Keep the set warm.”"
+    text = ok ? `Under the ${stake} stake, a tarp. Under the tarp, two cans of kerosene and a tin of biscuits, and a note in Aune’s hand: “For whoever’s next. Keep the set warm.”`
       : `Nothing under the ${stake} stake but frozen moss. Somewhere in the Hollow, Aune’s cache keeps its secret.`;
   } else {
     const a = DAY_ACTIONS.find((x) => x.id === id);
