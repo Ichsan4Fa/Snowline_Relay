@@ -31,3 +31,5 @@ Messages can also limit how often the sender can repeat a word: `repeatLimit` (n
 The tuning dial lives in `src/engine-band.js`. Hidden signals are in `SECRETS` in `src/content.js`, one per night, each with its frequency in kHz. A message with `kind: "tune"` makes the player find a frequency before the next call plays.
 
 Progress saves to the browser's local storage after every step (`src/engine-save.js`). Bump `SAVE_VERSION` if a change to the story would make old saves invalid.
+
+Each shift rolls a seed (`S.seed`) that picks variants from `VARIANTS` in `src/content.js`: where the crate drops, what Bo leaves on the ice, the colour of the cache stake, and the dial positions of Wren and the hidden signals. Index 0 of every list is the original story. Answer options are shown in a different order each shift.

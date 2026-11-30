@@ -16,8 +16,9 @@ function saveNotes() {
 }
 
 function newState(notes) {
+  const seed = (Math.random() * 4294967296) >>> 0;
   return {
-    ...START, night: 0, phase: "intro", flags: {}, queue: [], idx: 0, log: [],
+    ...START, night: 0, phase: "intro", flags: {}, queue: [], idx: 0, log: [], seed, v: rollVariant(seed),
     terms: ["spine", "cairns", "sayagain"], newTerms: [], notes: notes || loadNotes(),
     wrenHere: false, cur: null, day: null, failed: false, report: [],
     dial: BAND.net, found: [], scanPaid: {}, scanning: false, extra: [],
