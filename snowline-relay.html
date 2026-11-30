@@ -1,0 +1,1727 @@
+<title>Snowline Relay</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&family=Courier+Prime:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=Kalam:wght@400;700&display=swap">
+<style>
+/* Layout: an operator's desk. The log sheet with tonight's transmission on the left;
+   gauges, the window and the pinned map / codebook / log on the right. */
+:root {
+  --paper: #e9eef2;
+  --sheet: #fbfcfd;
+  --ink: #15202b;
+  --muted: #566775;
+  --rule: #d5dee5;
+  --line: #b8c5cf;
+  --lamp: #e8a020;
+  --lamp-ink: #1d1406;
+  --pencil: #9a5300;
+  --static: #9aa9b5;
+  --lake: #d3e3ee;
+  --contour: #c4ad8b;
+  --good: #2b7547;
+  --bad: #ad3528;
+  --mid: #52618f;
+  --shade: rgba(21, 32, 43, 0.06);
+
+  --display: "Big Shoulders Stencil Display", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --ui: "IBM Plex Sans", system-ui, "Segoe UI", sans-serif;
+  --mono: "Courier Prime", "Courier New", ui-monospace, monospace;
+  --hand: "Kalam", "Segoe Print", "Bradley Hand", cursive;
+
+  --t-xs: 0.75rem; --t-sm: 0.875rem; --t-md: 1rem; --t-lg: 1.25rem; --t-xl: 1.75rem; --t-2xl: 2.75rem; --t-3xl: 4rem;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e141a; --sheet: #151e27; --ink: #e1e8ee; --muted: #8d9fae; --rule: #1f2c37; --line: #2c3b48;
+    --lamp: #f0b03a; --lamp-ink: #1a1205; --pencil: #f3b752; --static: #4b5c69; --lake: #183040;
+    --contour: #5d4c39; --good: #6cc893; --bad: #f07a6e; --mid: #a3b2e6; --shade: rgba(0, 0, 0, 0.25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0e141a; --sheet: #151e27; --ink: #e1e8ee; --muted: #8d9fae; --rule: #1f2c37; --line: #2c3b48;
+  --lamp: #f0b03a; --lamp-ink: #1a1205; --pencil: #f3b752; --static: #4b5c69; --lake: #183040;
+  --contour: #5d4c39; --good: #6cc893; --bad: #f07a6e; --mid: #a3b2e6; --shade: rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--ui); font-size: var(--t-md); line-height: 1.5; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+
+.app {
+  max-width: 1180px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+  display: grid; gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-areas: "top top" "desk status" "desk side";
+  align-items: start;
+}
+.topbar { grid-area: top; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; }
+.brand { font-family: var(--display); font-weight: 800; font-size: var(--t-xl); letter-spacing: 0.06em; text-transform: uppercase; margin: 0; line-height: 1; }
+.brand small { font-family: var(--ui); font-weight: 500; font-size: var(--t-xs); letter-spacing: 0.14em; color: var(--muted); margin-left: 10px; }
+.nightline { font-size: var(--t-sm); color: var(--muted); font-variant-numeric: tabular-nums; flex: 1 1 auto; min-width: 0; }
+.nightline b { color: var(--ink); font-weight: 600; }
+.ghost { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: var(--t-xs); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; color: var(--muted); }
+.ghost:hover { color: var(--ink); border-color: var(--ink); }
+
+.desk { grid-area: desk; min-width: 0; display: grid; gap: 16px; }
+.status { grid-area: status; }
+.side { grid-area: side; display: grid; gap: 16px; min-width: 0; }
+
+.label { font-size: var(--t-xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+/* ---------- Gauges ---------- */
+.status { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; }
+.gauge { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.gauge .val { font-weight: 600; font-size: var(--t-sm); text-align: right; min-width: 4.5rem; }
+.ticks { display: flex; gap: 3px; flex-wrap: wrap; }
+.ticks i { width: 9px; height: 14px; border-radius: 2px; background: var(--rule); }
+.ticks i.on { background: var(--ink); }
+.ticks.food i.on { background: var(--mid); }
+.ticks.trust i.on { background: var(--good); }
+.ticks i.neg { background: var(--bad); }
+.bar { height: 8px; background: var(--rule); border-radius: 4px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--lamp); transition: width 0.5s ease; }
+.bar.low > span { background: var(--bad); }
+.smeter { display: flex; align-items: flex-end; gap: 3px; height: 16px; }
+.smeter i { width: 7px; background: var(--rule); border-radius: 1px; }
+.smeter i:nth-child(1) { height: 25%; } .smeter i:nth-child(2) { height: 50%; } .smeter i:nth-child(3) { height: 75%; } .smeter i:nth-child(4) { height: 100%; }
+.smeter i.on { background: var(--lamp); }
+.pulse { animation: pulse 0.9s ease; }
+@keyframes pulse { 0% { background: color-mix(in srgb, var(--lamp) 35%, transparent); } 100% { background: transparent; } }
+
+/* ---------- Window ---------- */
+.window { position: relative; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--sheet); }
+.window canvas { display: block; width: 100%; height: 120px; }
+.window .cap { position: absolute; left: 10px; bottom: 8px; font-size: var(--t-xs); letter-spacing: 0.1em; text-transform: uppercase; color: #dfe8ef; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+
+/* ---------- Tabs ---------- */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 10px; font-size: var(--t-sm); font-weight: 600; color: var(--muted); cursor: pointer; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--lamp); }
+.tab .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--lamp); margin-left: 6px; vertical-align: middle; }
+.panel { background: var(--sheet); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); padding: 12px; max-height: 460px; overflow: auto; }
+
+.map svg { display: block; width: 100%; height: auto; max-width: 100%; }
+.map .contour { fill: none; stroke: var(--contour); stroke-width: 1; }
+.map .lake { fill: var(--lake); stroke: var(--contour); stroke-width: 0.8; }
+.map .trail { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 4 3; }
+.map .pt { fill: var(--ink); }
+.map .home { fill: var(--lamp); stroke: var(--ink); stroke-width: 1.2; }
+.map text { font-family: var(--ui); font-size: 9.5px; fill: var(--ink); }
+.map text.minor { fill: var(--muted); font-size: 8.5px; }
+.map text.big { font-weight: 600; letter-spacing: 0.06em; }
+.map .cairn { fill: var(--muted); }
+.map .north { stroke: var(--ink); stroke-width: 1.2; fill: none; }
+.mapnote { font-size: var(--t-xs); color: var(--muted); margin: 8px 0 0; }
+
+.cb { display: grid; gap: 12px; }
+.cb-item { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.cb-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.cb-term { font-family: var(--mono); font-weight: 700; }
+.cb-term .new { font-family: var(--ui); font-size: var(--t-xs); color: var(--lamp-ink); background: var(--lamp); border-radius: 3px; padding: 0 5px; margin-left: 6px; font-weight: 600; letter-spacing: 0.06em; }
+.cb-heard { font-size: var(--t-sm); color: var(--muted); }
+.cb-item textarea { font-family: var(--hand); font-size: var(--t-md); color: var(--pencil); background: transparent; border: 1px dashed var(--line); border-radius: 4px; padding: 4px 8px; resize: vertical; min-height: 2.2rem; width: 100%; }
+.empty { color: var(--muted); font-size: var(--t-sm); margin: 0; }
+
+.log { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.log li { font-size: var(--t-sm); display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.log li:last-child { border-bottom: 0; }
+.log .meta { font-size: var(--t-xs); color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.log .out { font-size: var(--t-xs); font-weight: 600; }
+.tone-good { color: var(--good); } .tone-bad { color: var(--bad); } .tone-mid { color: var(--mid); } .tone-wait { color: var(--muted); font-style: italic; }
+
+/* ---------- Stage: intro, choices, transmission ---------- */
+.hero h2 { font-family: var(--display); font-weight: 800; font-size: var(--t-3xl); line-height: 0.92; letter-spacing: 0.02em; text-transform: uppercase; margin: 4px 0 12px; text-wrap: balance; }
+.lede { font-size: var(--t-lg); max-width: 36rem; margin: 0 0 16px; text-wrap: pretty; }
+.rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; padding: 0; list-style: none; }
+.rules li { border-top: 2px solid var(--ink); padding-top: 8px; font-size: var(--t-sm); color: var(--muted); }
+.rules b { display: block; color: var(--ink); font-size: var(--t-md); margin-bottom: 2px; }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; background: var(--lamp); color: var(--lamp-ink); border: 0; border-radius: var(--radius); padding: 10px 18px; font-weight: 600; cursor: pointer; }
+.btn:hover { filter: brightness(1.06); }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; filter: none; }
+.btn.quiet { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+
+.sectionhead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.sectionhead h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--t-2xl); line-height: 1; margin: 0; }
+.sectionhead p { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.report { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.report li { font-size: var(--t-sm); }
+
+.choices { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.choice { text-align: left; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; cursor: pointer; display: grid; gap: 6px; align-content: start; }
+.choice:hover:not([disabled]) { border-color: var(--ink); }
+.choice[disabled] { opacity: 0.5; cursor: not-allowed; }
+.choice .ct { font-weight: 600; }
+.choice .cd { font-size: var(--t-sm); color: var(--muted); }
+.fx { display: flex; flex-wrap: wrap; gap: 6px; }
+.fx span { font-size: var(--t-xs); font-weight: 600; border-radius: 3px; padding: 1px 6px; background: var(--shade); font-variant-numeric: tabular-nums; }
+.fx .up { color: var(--good); } .fx .down { color: var(--bad); }
+
+.tx { position: relative; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.tx-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: var(--t-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-variant-numeric: tabular-nums; }
+.route { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; }
+.call { font-family: var(--mono); font-size: var(--t-sm); border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; letter-spacing: 0.04em; }
+.tx-head .count { margin-left: auto; }
+.tx-body {
+  padding: 14px 18px 18px; font-family: var(--mono); font-size: 1.0625rem; line-height: 2rem;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(2rem - 1px), var(--rule) calc(2rem - 1px), var(--rule) 2rem);
+  background-position: 0 14px;
+}
+.tx.faint .tx-body .w { opacity: 0.82; }
+.tx-body p { margin: 0; }
+.w { animation: inword 0.35s ease both; }
+@keyframes inword { from { opacity: 0.12; } to { opacity: 1; } }
+
+.gap { display: inline; border: 0; background: none; padding: 0 2px; margin: 0; cursor: pointer; border-bottom: 2px dashed var(--static); font-family: var(--mono); font-size: inherit; line-height: inherit; border-radius: 2px; }
+.gap:hover { background: var(--shade); }
+.gap.active { background: color-mix(in srgb, var(--lamp) 22%, transparent); border-bottom-color: var(--lamp); }
+.gap .frag { color: var(--ink); font-weight: 700; }
+.gap .noise { color: var(--static); letter-spacing: -0.04em; }
+.gap.filled { font-family: var(--hand); color: var(--pencil); font-weight: 700; font-size: 1.15em; border-bottom: 2px solid var(--pencil); }
+.gap.clear { cursor: default; border-bottom-style: solid; border-bottom-color: var(--rule); }
+
+.tx-work { padding: 14px 18px 18px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.tip { font-size: var(--t-sm); color: var(--muted); margin: 0; max-width: 40rem; }
+.tip b { color: var(--ink); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { font-family: var(--hand); font-size: var(--t-lg); color: var(--pencil); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 2px 14px; cursor: pointer; }
+.opt:hover { border-color: var(--pencil); }
+.opt[aria-pressed="true"] { background: color-mix(in srgb, var(--lamp) 22%, transparent); border-color: var(--pencil); }
+.confs { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.conf { text-align: left; background: transparent; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; cursor: pointer; display: grid; gap: 2px; }
+.conf:hover:not([disabled]) { border-color: var(--ink); }
+.conf[disabled] { opacity: 0.45; cursor: not-allowed; }
+.conf b { font-size: var(--t-sm); }
+.conf span { font-size: var(--t-xs); color: var(--muted); }
+.replies { display: grid; gap: 8px; }
+.reply { text-align: left; font-family: var(--mono); font-size: var(--t-sm); background: transparent; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; cursor: pointer; }
+.reply:hover:not([disabled]) { border-color: var(--ink); }
+.reply[disabled] { opacity: 0.45; cursor: not-allowed; }
+.outcome { border-left: 3px solid currentColor; padding: 4px 0 4px 12px; font-size: var(--t-sm); margin: 0; }
+.outcome .label { display: block; color: inherit; }
+.answer { font-family: var(--hand); color: var(--pencil); font-size: var(--t-lg); margin: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.hint { font-size: var(--t-sm); color: var(--muted); }
+
+.stamp {
+  display: inline-block; justify-self: start; transform: rotate(-4deg);
+  font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; font-size: var(--t-lg);
+  color: var(--pencil); border: 2px solid var(--pencil); border-radius: 4px; padding: 2px 10px; background: var(--sheet);
+  animation: thunk 0.28s cubic-bezier(.2,1.6,.4,1) both; pointer-events: none;
+}
+@keyframes thunk { from { transform: rotate(-4deg) scale(1.6); opacity: 0; } to { transform: rotate(-4deg) scale(1); opacity: 1; } }
+
+.event { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 12px; }
+.event h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--t-xl); margin: 0; }
+.event p { margin: 0; max-width: 40rem; }
+
+.ending { display: grid; gap: 16px; }
+.ending .lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.ending .lines li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ending .who { font-weight: 600; }
+.notes-recap { font-family: var(--hand); color: var(--pencil); }
+
+.toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; z-index: 20; width: min(92vw, 28rem); pointer-events: none; }
+.toast { background: var(--ink); color: var(--paper); border-radius: var(--radius); padding: 10px 14px; font-size: var(--t-sm); box-shadow: 0 6px 20px var(--shade); animation: toastin 0.3s ease both; }
+@keyframes toastin { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 860px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "status" "desk" "side"; }
+  .hero h2 { font-size: var(--t-2xl); }
+  .rules { grid-template-columns: minmax(0, 1fr); }
+  .ending .lines li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Night setup selections, battery, say-again transcript ---------- */
+.choice[aria-pressed="true"] { border-color: var(--lamp); box-shadow: inset 0 0 0 1px var(--lamp); }
+.ticks.battery i.on { background: var(--lamp); }
+.said { margin: 0; font-family: var(--mono); font-size: var(--t-sm); color: var(--muted); }
+
+/* ---------- Tuning dial ---------- */
+.tuner { display: grid; gap: 10px; }
+.readout { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-variant-numeric: tabular-nums; }
+.readout .freq { font-family: var(--mono); font-weight: 700; font-size: var(--t-2xl); line-height: 1; letter-spacing: 0.02em; }
+.readout .unit { font-size: var(--t-sm); color: var(--muted); }
+.readout .sig { margin-left: auto; font-size: var(--t-sm); font-weight: 600; color: var(--muted); }
+.readout .sig.lock { color: var(--good); }
+.scope { display: block; width: 100%; height: 56px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+.scale { position: relative; height: 60px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); cursor: ew-resize; touch-action: none; user-select: none; overflow: hidden; }
+.scale .tk { position: absolute; bottom: 0; width: 1px; height: 9px; background: var(--muted); }
+.scale .tk.major { height: 17px; background: var(--ink); }
+.scale .lb { position: absolute; bottom: 20px; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.scale .net { position: absolute; top: 4px; transform: translateX(-50%); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); }
+.scale .mark { position: absolute; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--good); transform: translateX(-50%); }
+.scale .needle { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--lamp); box-shadow: 0 0 6px var(--lamp); pointer-events: none; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.steps .btn.quiet { padding: 6px 10px; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.steps [data-act="listenhere"], .steps [data-act="tunelisten"] { margin-left: auto; }
+
+/* ---------- Saved shift on the start screen ---------- */
+.resume { display: grid; gap: 8px; border-top: 2px solid var(--ink); padding-top: 12px; max-width: 40rem; }
+.resume p { margin: 0; font-variant-numeric: tabular-nums; }
+</style>
+<div class="app" id="app">
+  <header class="topbar">
+    <h1 class="brand">Snowline Relay<small>Halvard Range · 4.215 MHz</small></h1>
+    <div class="nightline" id="nightline">Winter shift · five nights</div>
+    <button class="ghost" id="sound" type="button" aria-pressed="false">Sound off</button>
+  </header>
+
+  <section class="status" id="status" aria-label="Station status"></section>
+
+  <main class="desk" id="stage"></main>
+
+  <aside class="side">
+    <div class="window">
+      <canvas id="snow" aria-hidden="true"></canvas>
+      <span class="cap" id="wcap">Outside</span>
+    </div>
+    <div>
+      <div class="tabs" role="tablist" aria-label="Station papers">
+        <button class="tab" type="button" role="tab" id="tab-map" aria-selected="true" aria-controls="panel-map">Map</button>
+        <button class="tab" type="button" role="tab" id="tab-codebook" aria-selected="false" aria-controls="panel-codebook">Codebook</button>
+        <button class="tab" type="button" role="tab" id="tab-log" aria-selected="false" aria-controls="panel-log">Log</button>
+      </div>
+      <div class="panel map" id="panel-map" role="tabpanel" aria-labelledby="tab-map">
+        <svg viewBox="0 0 320 262" role="img" aria-label="Map of the Halvard ridge: Snowline station at the top with the Saddle to its north and the Hollow to its west. The spine trail runs south past the old fire tower down to Kessel. Kettle Lake lies to the south-east, with Otter camp on its east shore and the inlet at its south end.">
+          <g class="contour">
+            <ellipse cx="165" cy="74" rx="128" ry="56" transform="rotate(-8 165 74)"></ellipse>
+            <ellipse cx="164" cy="72" rx="98" ry="41" transform="rotate(-8 164 72)"></ellipse>
+            <ellipse cx="162" cy="70" rx="68" ry="27" transform="rotate(-8 162 70)"></ellipse>
+            <ellipse cx="161" cy="69" rx="38" ry="14" transform="rotate(-8 161 69)"></ellipse>
+            <circle cx="276" cy="34" r="26"></circle>
+            <circle cx="276" cy="34" r="15"></circle>
+            <circle cx="276" cy="34" r="6"></circle>
+            <ellipse cx="136" cy="142" rx="22" ry="13"></ellipse>
+          </g>
+          <path class="lake" d="M206 156 C214 134 262 130 282 148 C300 168 292 204 264 213 C238 221 216 208 208 194 C200 180 199 168 206 156 Z"></path>
+          <path class="trail" d="M160 78 C152 100 142 118 136 140 S100 200 70 224"></path>
+          <path class="trail" style="opacity:.55" d="M168 80 C200 92 236 104 280 136"></path>
+          <g class="cairn">
+            <circle cx="155" cy="96" r="1.8"></circle><circle cx="146" cy="117" r="1.8"></circle>
+            <circle cx="126" cy="166" r="1.8"></circle><circle cx="108" cy="188" r="1.8"></circle><circle cx="90" cy="207" r="1.8"></circle>
+          </g>
+          <path class="pt" d="M158 30 l4 4 l-4 4 l-4 -4 Z"></path>
+          <text x="167" y="31" class="big">The Saddle</text><text x="167" y="41" class="minor">flat col</text>
+          <path class="pt" d="M96 78 l4 4 l-4 4 l-4 -4 Z"></path>
+          <text x="40" y="76" class="big">The Hollow</text><text x="52" y="94" class="minor">snow dip</text>
+          <path class="pt" d="M136 134 l5 9 h-10 Z"></path>
+          <text x="80" y="128" class="big">Old fire tower</text><text x="146" y="152" class="minor">on a knoll</text>
+          <circle class="home" cx="160" cy="74" r="5"></circle>
+          <line x1="160" y1="69" x2="160" y2="54" stroke="currentColor" style="stroke:var(--ink)" stroke-width="1.4"></line>
+          <text x="170" y="72" class="big">SNOWLINE</text><text x="170" y="82" class="minor">you, and the mast</text>
+          <text x="108" y="108" class="minor" transform="rotate(-62 108 108)">the spine</text>
+          <circle class="pt" cx="284" cy="139" r="3"></circle>
+          <text x="244" y="126" class="big">Otter camp</text>
+          <text x="226" y="176" class="minor">Kettle Lake</text>
+          <text x="250" y="228" class="minor">inlet</text>
+          <path d="M262 213 q4 8 0 14" fill="none" style="stroke:var(--contour)" stroke-width="1"></path>
+          <rect class="pt" x="63" y="220" width="7" height="7"></rect>
+          <text x="28" y="242" class="big">Kessel</text><text x="28" y="252" class="minor">Hearth clinic</text>
+          <text x="178" y="254" class="minor">South strip (MAPLE) ↓</text>
+          <path class="north" d="M22 44 V18 M17 25 L22 18 L27 25"></path>
+          <text x="18" y="56" class="big">N</text>
+        </svg>
+        <p class="mapnote">Dashed line: the spine trail, with cairns. Faint dashes: the long way round to Otter camp.</p>
+      </div>
+      <div class="panel" id="panel-codebook" role="tabpanel" aria-labelledby="tab-codebook" hidden></div>
+      <div class="panel" id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden></div>
+    </div>
+  </aside>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script>
+/* ================= Story content: five nights at Snowline ================= */
+
+const NIGHTS = [
+  { sky: "Clear and still", temp: -18, cold: 17 },
+  { sky: "Wind rising from the north", temp: -21, cold: 20 },
+  { sky: "Storm over Halvard", temp: -29, cold: 32, storm: true },
+  { sky: "Storm passed, bitter calm", temp: -24, cold: 22 },
+  { sky: "Clear as glass", temp: -15, cold: 15 },
+];
+
+const START = { fuel: 5, food: 2, warmth: 64, signal: 1, trust: 0, battery: 3 };
+const BATTERY_MAX = 6;
+const GEN = { cost: 1, charge: 3 }; // an hour of generator: 1 fuel for 3 charges
+const BAND = { min: 4150, max: 4300, net: 4215 }; // the dial, in kHz; the network channel is 4.215 MHz
+const SCAN_COST = 4; // body heat lost sitting up to sweep the band
+
+const CONF = {
+  confirmed: { label: "Send as confirmed", short: "Confirmed", hint: "They act on it at once." },
+  probable: { label: "Send as probable", short: "Probable", hint: "They act, knowing it could be wrong." },
+  verify: { label: "Send with “please verify”", short: "Please verify", hint: "They wait for a repeat. Safe, but slow." },
+};
+
+const trustDelta = (conf, ok) =>
+  conf === "confirmed" ? (ok ? 2 : -2) : conf === "probable" ? (ok ? 1 : -1) : 0;
+
+const TERMS = {
+  spine: { term: "the spine", who: "Aune’s note", line: "Ridge trail from Snowline down to Kessel. Passes the old fire tower. Stays off the lake the whole way.", seeded: true },
+  cairns: { term: "the cairns", who: "Aune’s note", line: "Stone piles every hundred paces along the spine. Follow them uphill and you reach the station door.", seeded: true },
+  sayagain: { term: "say again", who: "Aune’s note", line: "Ask for a repeat. Name the word before the part you lost: “say again, word after ‘the’.” Every repeat costs a charge of battery.", seeded: true },
+  strip: { term: "the strip", who: "MAPLE", line: "Wind kept me on the strip again." },
+  firstlight: { term: "first light", who: "MAPLE", line: "I only fly at first light. By noon the gusts off Halvard would flip me." },
+  kettle: { term: "the kettle’s singing", who: "OTTER", line: "The kettle’s been singing since dark, loudest by the inlet." },
+  shanty: { term: "the shanty", who: "OTTER", line: "I’ll be out at the shanty tomorrow, pulling the last nets before the ice goes." },
+  glass: { term: "the glass is falling", who: "HEARTH", line: "The glass is falling fast: 971 tonight and still dropping." },
+  digin: { term: "dig in", who: "MAPLE", line: "Get out of the wind, dig in, and walk at first light, not before." },
+};
+
+/* heard[0] is what comes through at signal R2, heard[1] at R3. At R4 the word is clear.
+   "~" marks a burst of static. */
+
+const SCRIPT = [
+  /* ---------------- Night 1 ---------------- */
+  (S) => [
+    {
+      id: "n1-maple", from: "MAPLE", to: "SNOWLINE", time: "21:10", kind: "log", tutorial: true,
+      text: "MAPLE to Snowline. Wind kept me on the strip again. I only fly at first light. By noon the gusts off Halvard would flip me. Your crate goes up {a}. I’ll call the drop site tomorrow night. MAPLE out.",
+      gaps: { a: { answer: "day after tomorrow", options: ["tomorrow at dusk", "day after tomorrow", "late tomorrow night"], heard: ["~ ~mor~", "da~ after tom~"] } },
+      terms: ["strip", "firstlight"],
+      resolve: (S, f) => {
+        S.flags.crateDay = f.a;
+        return { stamp: "Logged", log: `Crate goes up ${f.a}.` };
+      },
+    },
+    {
+      id: "n1-otter", from: "OTTER", to: "HEARTH", time: "22:35", kind: "relay",
+      text: "Otter for Hearth. Tell Odile not to cross tomorrow. The kettle’s been singing since dark, loudest by the inlet. She should come round by the {a}, even if it takes her till noon. Gran can wait that long for her pills. Otter out.",
+      gaps: { a: { answer: "spine", options: ["shore", "spine", "slope"], heard: ["s~e", "sp~"] } },
+      terms: ["kettle"],
+      resolve: (S, f, conf) => {
+        S.flags.odile = { ok: f.a === "spine", conf, word: f.a };
+        return { stamp: `Relayed · ${CONF[conf].short}`, log: `Odile should come round by the ${f.a}.`, pending: true };
+      },
+    },
+  ],
+
+  /* ---------------- Night 2 ---------------- */
+  (S) => {
+    const o = S.flags.odile;
+    const res = o.conf === "verify" ? "late" : o.ok ? "safe" : "soaked";
+    S.flags.odileResult = res;
+    const news = {
+      safe: "Otter for Hearth. Odile walked in at noon by the spine, cold and grinning. Gran’s had her pills and is giving orders again. Odile stays with us tonight. I’ll be out at the shanty tomorrow, pulling the last nets before the ice goes. Otter out.",
+      late: "Otter for Hearth. Odile never came. Did my message get through? Plainly, then: the ice is bad, come by the spine. Gran had a rough night. I’ll be out at the shanty tomorrow, pulling the last nets before the ice goes. Otter out.",
+      soaked: `Otter for Hearth. Odile took the ${o.word} like you said. It brought her down by the inlet, and the ice gave way. She went in to the waist. Pip and I got her out and dry by the stove, but the pills went down with the sled. Ask Teo to send more on the plane. I’ll be out at the shanty tomorrow, pulling the last nets before the ice goes. Otter out.`,
+    };
+    return [
+      {
+        id: "n2-otter", from: "OTTER", to: "HEARTH", time: "20:40", kind: "news", button: "Pass it on to Hearth",
+        text: news[res], terms: ["shanty"],
+        reveals: [{
+          ref: "n1-otter", delta: trustDelta(o.conf, o.ok), tone: res === "safe" ? "good" : res === "late" ? "mid" : "bad",
+          outcome: { safe: "Odile came by the spine and reached Gran safely.", late: "Odile waited for a repeat. Gran’s pills are a day late.", soaked: "Odile went through the ice by the inlet. The pills were lost." }[res],
+        }],
+      },
+      {
+        id: "n2-maple", from: "MAPLE", to: "SNOWLINE", time: "21:50", kind: "log",
+        text: "MAPLE to Snowline. Crate goes up at first light tomorrow. I’ll drop it on the {a}, the flat ground {b} of your mast. Be out there quick. The wind takes anything left lying. MAPLE out.",
+        gaps: {
+          a: { answer: "saddle", options: ["hollow", "old tower", "saddle"], heard: ["~l~", "sa~le"] },
+          b: { answer: "north", options: ["south", "north", "west"], heard: ["~th", "no~h"] },
+        },
+        resolve: (S, f) => {
+          S.flags.drop = { site: f.a, ok: f.a === "saddle" };
+          return { stamp: "Logged", log: `Crate drops on the ${f.a}, ${f.b} of the mast, at first light.` };
+        },
+      },
+      {
+        id: "n2-hearth", from: "HEARTH", to: "OTTER", time: "23:15", kind: "relay",
+        text: `Hearth for Otter. Teo here, minding the clinic. The glass is falling fast: 971 tonight and still dropping. A storm comes over Halvard tomorrow night. Get your {a} off the ice before dark tomorrow. ${res === "late" ? "Odile will come by the spine once it clears." : "Keep Odile with you till it passes."} Hearth out.`,
+        gaps: { a: { answer: "shanty", options: ["snares", "sledge", "shanty"], heard: ["s~a~", "sha~"] } },
+        terms: ["glass"],
+        resolve: (S, f, conf) => {
+          S.flags.shanty = { ok: f.a === "shanty", conf, word: f.a };
+          return { stamp: `Relayed · ${CONF[conf].short}`, log: `Get the ${f.a} off the ice before the storm.`, pending: true };
+        },
+      },
+    ];
+  },
+
+  /* ---------------- Night 3: the storm ---------------- */
+  (S) => {
+    const crate = S.flags.crate;
+    const crateLine = crate === "got" ? "Glad the crate found you."
+      : crate === "missed" ? "Sorry you couldn’t find the crate. I put it right on the saddle."
+      : "You never called the crate in. The wind will have it by now.";
+    return [
+      {
+        id: "n3-maple", from: "MAPLE", to: "SNOWLINE", time: "20:05", kind: "log",
+        text: `MAPLE to Snowline. Storm’s on top of us here. Grounded till it clears. ${crateLine} If anyone’s caught out on your side of the ridge, tell them: get out of the {a}, dig in, and walk at first light, not before. MAPLE out.`,
+        gaps: { a: { answer: "wind", options: ["woods", "wind", "snow"], heard: ["w~", "wi~"] } },
+        terms: ["digin"],
+        resolve: () => ({ stamp: "Logged", log: "Storm advice: get out of the wind, dig in, walk at first light." }),
+      },
+      {
+        id: "n3-tune", kind: "tune", title: "A voice at the edge of the band", time: "23:41", target: 4262,
+        text: "Between gusts, a thin voice cuts in and out. It isn’t on the network channel. Someone is calling on a handheld, somewhere higher up the band. Find them.",
+      },
+      {
+        id: "n3-wren", from: "UNKNOWN", fromNote: "weak handheld", to: "ANY STATION", time: "23:48", kind: "reply", faint: true, freq: 4262,
+        voice: "The weak voice", repeatLimit: 1,
+        repeatNote: "Her handheld is dying. She can manage one repeat at most.",
+        repeatDone: "No more repeats. Her battery can’t take another.",
+        text: "…any station, any station… this is Wren, snow survey out of Kessel… broke a ski coming off the ridge… I’m under the old {a}… the cab’s still got half a roof… I can see a big {b} below me, flat and white… I could cut straight across it to the lights on the far side… battery’s going… please…",
+        gaps: {
+          a: { answer: "tower", options: ["inlet", "tower", "cairns"], heard: ["~e~", "to~"] },
+          b: { answer: "lake", options: ["lane", "lake", "field"], heard: ["l~", "la~e"] },
+        },
+        replies: [
+          { id: "walk", text: "Stay in the tower cab tonight. At first light, follow the cairns north along the spine to Snowline." },
+          { id: "lake", text: "Cut across the lake to the lights. That’s Otter’s camp, the shortest way." },
+          { id: "kessel", text: "Head down the valley to Kessel now, before the storm gets worse." },
+        ],
+        resolve: (S, f, choice) => {
+          S.flags.wren = choice;
+          const r = SCRIPT_REPLIES[choice];
+          return { stamp: "Replied", log: `Told Wren: “${r}”`, pending: true };
+        },
+      },
+    ];
+  },
+
+  /* ---------------- Night 4: after the storm ---------------- */
+  (S) => {
+    const list = [];
+    const w = S.flags.wren;
+    if (w === "walk") {
+      list.push({
+        id: "n4-knock", kind: "event", title: "A knock at the door", time: "18:20",
+        text: "Just after dark, someone knocks. A woman in a red survey jacket, one ski over her shoulder, frost in her eyelashes. “Snowline? I sheltered in the tower like you said, and followed the cairns up at first light.” She has two ration bars in her pack, and she knows her way around an antenna.",
+        resolve: (S) => {
+          S.food += 2;
+          S.wrenHere = true;
+          const fixed = S.signal < 3;
+          S.signal = Math.min(3, S.signal + 1);
+          return { stamp: "Wren is in", log: "Wren reached the station.", toast: `Wren is safe. +2 food${fixed ? ", and she straightens the iced mast" : ""}.` };
+        },
+      });
+    }
+    const s = S.flags.shanty;
+    const res = s.conf === "verify" ? "cautious" : s.ok ? "saved" : "lost";
+    S.flags.shantyResult = res;
+    const head = {
+      saved: "Otter for Hearth. Storm’s through. We dragged the shanty up the bank before dark, so there’ll be fish this spring. Tell Teo thanks, and Snowline too.",
+      cautious: "Otter for Hearth. Storm’s through. Snowline said to verify, and I couldn’t raise anyone before the wind came. I brought the nets in and left the shanty. Found its door on the far shore this morning.",
+      lost: `Otter for Hearth. Storm’s through. I spent the day bringing in the ${s.word} like you said. The shanty went in the night. Found its door on the far shore this morning.`,
+    }[res];
+    const wrenLine = w === "lake" ? " And we pulled a stranger out of the inlet at first light. Said Snowline told her to cross. She’s by our stove now and won’t feel her toes for a week." : "";
+    const odileLine = S.flags.odileResult === "late" ? "" : " Odile heads home over the spine tomorrow.";
+    const reveals = [{
+      ref: "n2-hearth", delta: trustDelta(s.conf, s.ok), tone: res === "saved" ? "good" : res === "cautious" ? "mid" : "bad",
+      outcome: { saved: "Bo got the shanty off the ice in time.", cautious: "Bo waited for a repeat that never came. The shanty is gone.", lost: "Bo pulled in the wrong thing. The storm took the shanty." }[res],
+    }];
+    if (w === "lake") reveals.push({ ref: "n3-wren", delta: -1, tone: "bad", outcome: "Wren went through the ice at the inlet. Otter pulled her out." });
+    list.push({ id: "n4-otter", from: "OTTER", to: "HEARTH", time: "20:30", kind: "news", button: "Pass it on to Hearth", text: head + wrenLine + odileLine + " Otter out.", reveals });
+
+    const answer = {
+      walk: { text: "She’s here at Snowline. Safe, warm, and eating my oats.", delta: 2, tone: "good", outcome: "Wren followed the cairns to your door." },
+      lake: { text: "Otter has her. She came across the ice and went through at the inlet, but she’s alive.", delta: 0, tone: "bad", outcome: "Wren is recovering at Otter’s camp." },
+      kessel: { text: "I heard her two nights ago at the old tower. I told her to head down to Kessel.", delta: -1, tone: "bad", outcome: "Wren headed into the storm. Kessel is sending a search party." },
+    }[w];
+    list.push({
+      id: "n4-hearth", from: "HEARTH", to: "ALL STATIONS", time: "22:05", kind: "news", button: "Answer Teo", answer: answer.text,
+      text: "Hearth for all stations. Teo again. The snow survey says one of theirs is overdue: Wren Aalto, last heard near the spine two days ago. Has anyone heard her? Hearth out.",
+      reveals: w === "lake" ? [] : [{ ref: "n3-wren", delta: answer.delta, tone: answer.tone, outcome: answer.outcome }],
+    });
+    return list;
+  },
+
+  /* ---------------- Night 5 ---------------- */
+  (S) => {
+    const found = S.flags.wren === "kessel" ? " Kessel says they found the survey girl at dawn, dug into a snow hole below the tower. Frostbitten, but talking." : "";
+    return [
+      {
+        id: "n5-maple", from: "MAPLE", to: "SNOWLINE", time: "21:00", kind: "log",
+        text: `MAPLE to Snowline. Sky’s clean as glass.${found} I’m flying a relief run at {a}: fuel and food for you, pills for Hearth, and new coax for that mast. Hold on one more night. MAPLE out.`,
+        gaps: { a: { answer: "first light", options: ["last light", "first light", "noon"], heard: ["~st light", "fir~"] } },
+        resolve: (S, f) => ({ stamp: "Logged", log: `Relief run at ${f.a}.` }),
+      },
+      {
+        id: "n5-otter", from: "OTTER", to: "SNOWLINE", time: "22:40", kind: "news", button: "Sign off",
+        text: S.trust >= 4
+          ? "Otter to Snowline, just for you this time. Pip says she’s naming the new pup Snowline. I told her that’s a terrible name for a dog. She won’t budge. Thank you for this week. Otter out."
+          : "Otter to Snowline. Quiet night at last. Plane’s coming. Thanks for keeping the set warm. Otter out.",
+      },
+    ];
+  },
+];
+
+const SCRIPT_REPLIES = {
+  walk: "Stay in the tower cab tonight. At first light, follow the cairns north along the spine to Snowline.",
+  lake: "Cut across the lake to the lights. That’s Otter’s camp, the shortest way.",
+  kessel: "Head down the valley to Kessel now, before the storm gets worse.",
+};
+
+/* ---------------- Hidden signals: one per night, found only by scanning the band ---------------- */
+const SECRETS = {
+  1: () => ({
+    id: "s1-kessel", secret: true, freq: 4172, from: "KESSEL RADIO", to: "ALL LISTENERS", time: "00:20", kind: "news", button: "Listen a while",
+    text: "…and that was the Lund family on accordion, recorded at the summer dance. Now the lost and found. A red mitten at the clinic. And Mrs Sund’s goat is missing again. If you see a goat on the ice, it is Mrs Sund’s goat. Good night, Kessel. Keep your stoves lit.",
+    onDone: (S) => { S.warmth += 4; clampAll(); return { toast: "Music on the ridge. +4 body heat." }; },
+  }),
+  2: () => ({
+    id: "s2-lynx", secret: true, freq: 4158, from: "LYNX", to: "MARTEN", time: "00:45", kind: "log", repeatLimit: 0,
+    repeatDone: "They don’t know you’re listening. You can’t ask for a repeat.",
+    text: "…Marten, you awake? I’m telling you, Aune left a cache up there before he quit. In the Hollow below Snowline, under the {a} stake. He painted it so he could find it in a whiteout. Two cans of kerosene and a tin of biscuits, if the foxes haven’t been at it. Nah, the new one up there wouldn’t know. Lynx out.",
+    gaps: { a: { answer: "red", options: ["bent", "red", "last"], heard: ["~e~", "re~"] } },
+    resolve: (S, f) => {
+      S.flags.cache = { stake: f.a, ok: f.a === "red" };
+      return { stamp: "Noted", log: `Aune’s cache: in the Hollow, under the ${f.a} stake.`, toast: "New day job: dig out Aune’s cache." };
+    },
+  }),
+  4: (S) => ({
+    id: "s4-pip", secret: true, freq: 4290, from: "PIP", to: "ANYONE", time: "00:10", kind: "news", button: "Smile and sign off",
+    text: {
+      walk: "Hello? Hello? This is Pip on my walkie-talkie. Is the survey lady with you? I found her other ski on the ice! I’m keeping it safe for her. Over and out. Wait. Over.",
+      lake: "Hello? This is Pip. The survey lady is asleep by our stove. Her feet are very cold, so I gave her my socks. Dad says I mustn’t use the radio. Over and out.",
+      kessel: "Hello? This is Pip. Did they find the survey lady? Dad won’t tell me. I hope she’s somewhere warm. Over.",
+    }[S.flags.wren],
+    onDone: (S) => { S.warmth += 4; clampAll(); return { toast: "Pip’s voice warms the room. +4 body heat." }; },
+  }),
+  5: () => ({
+    id: "s5-maple", secret: true, freq: 4236, from: "MAPLE", to: "MAINTENANCE", time: "00:30", kind: "news", button: "Pretend you didn’t hear",
+    text: "…oh the wind won’t blow and the plane won’t go, and the coffee’s gone cold again… hm hm hmm… Oh. Is this thing keyed? This is the maintenance channel, Snowline, and you didn’t hear any of that. Wheels up at first light. MAPLE out.",
+    onDone: (S) => { S.warmth += 4; clampAll(); return { toast: "You laugh out loud. +4 body heat." }; },
+  }),
+};
+
+/* ---------------- Day actions ---------------- */
+const DAY_ACTIONS = [
+  {
+    id: "wood", title: "Dig out the woodpile",
+    desc: (S) => S.wrenHere ? "Wren takes the other saw. The drift over the pile is waist deep." : "The drift over the pile is waist deep. Slow, cold work.",
+    effect: (S) => S.wrenHere ? { fuel: 5, warmth: -6 } : { fuel: 3, warmth: -6 },
+  },
+  {
+    id: "mast", title: "Climb the mast and fix the antenna",
+    desc: () => "Better signal tonight: more of every word comes through the static.",
+    effect: () => ({ signal: 1, warmth: -10 }),
+    disabled: (S) => S.signal >= 3 ? "The antenna is already at its best." : "",
+  },
+  {
+    id: "rest", title: "Rest by the stove",
+    desc: () => "Feed the stove through the day and get your hands working again.",
+    effect: () => ({ fuel: -1, warmth: 12 }),
+    disabled: (S) => S.fuel < 1 ? "No fuel to spare." : "",
+  },
+];
+
+/* ---------------- Shift report ---------------- */
+function shiftReport(S) {
+  const lines = [];
+  const od = S.flags.odileResult;
+  lines.push({ who: "Odile", tone: od === "safe" ? "good" : od === "late" ? "mid" : "bad",
+    text: od === "safe" ? "Came round by the spine and reached Gran with the pills."
+      : od === "late" ? "Waited for a repeat. Gran’s pills came a day late."
+      : "Went through the ice by the inlet. Bo and Pip pulled her out. The pills were lost." });
+  const sh = S.flags.shantyResult;
+  lines.push({ who: "Bo’s shanty", tone: sh === "saved" ? "good" : sh === "cautious" ? "mid" : "bad",
+    text: sh === "saved" ? "Safe on the bank, ready for spring."
+      : sh === "cautious" ? "The nets are in. The shanty is gone."
+      : `Bo spent the day on the ${S.flags.shanty.word}. The storm took the shanty.` });
+  const w = S.flags.wren;
+  lines.push({ who: "Wren", tone: w === "walk" ? "good" : "bad",
+    text: w === "walk" ? "Sheltered in the tower and followed the cairns to your door."
+      : w === "lake" ? "Crossed the singing ice and went through at the inlet. Otter pulled her out."
+      : "Went down into the storm. Kessel found her in a snow hole, frostbitten." });
+  const c = S.flags.crate;
+  lines.push({ who: "MAPLE’s crate", tone: c === "got" ? "good" : c === "missed" ? "bad" : "mid",
+    text: c === "got" ? "Found on the saddle, right where MAPLE said."
+      : c === "missed" ? `You searched the ${S.flags.drop.site}. The crate was on the saddle.`
+      : "You never went out for it. The wind took it." });
+  const good = lines.filter((l) => l.tone === "good").length;
+  const closing = good === 4 ? "Every message reached the person who needed it."
+    : good >= 2 ? "Some messages landed. Some went wrong in the static."
+    : "A hard week on the ridge. Spring will be quieter.";
+  return { lines, closing };
+}
+/* ================= Engine: state, flow, side panels ================= */
+
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const minus = (n) => (n < 0 ? "−" + Math.abs(n) : String(n));
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let S = null;
+let prevGauge = {};
+
+function loadNotes() {
+  try { return JSON.parse(localStorage.getItem("snowline-notes") || "{}") || {}; } catch (e) { return {}; }
+}
+function saveNotes() {
+  try { localStorage.setItem("snowline-notes", JSON.stringify(S.notes)); } catch (e) { /* storage unavailable */ }
+}
+
+function newState(notes) {
+  return {
+    ...START, night: 0, phase: "intro", flags: {}, queue: [], idx: 0, log: [],
+    terms: ["spine", "cairns", "sayagain"], newTerms: [], notes: notes || loadNotes(),
+    wrenHere: false, cur: null, day: null, failed: false, report: [],
+    dial: BAND.net, found: [], scanPaid: {}, scanning: false, extra: [],
+  };
+}
+
+/* ---------- Labels ---------- */
+const warmthLabel = (w) => (w >= 60 ? "Comfortable" : w >= 35 ? "Chilled" : w >= 15 ? "Shivering" : "Freezing");
+const SIGNAL = { 1: "R2 · barely readable", 2: "R3 · readable with effort", 3: "R4 · clear" };
+const trustLabel = (t) => (t >= 6 ? "Relied on" : t >= 3 ? "Trusted" : t >= 1 ? "Reliable so far" : t === 0 ? "New voice" : "Doubted");
+
+/* ---------- Toasts ---------- */
+function toast(text) {
+  const box = $("#toasts");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = text;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+
+function addTrust(d, why) {
+  if (!d) return;
+  S.trust += d;
+  toast(`Network trust ${d > 0 ? "+" + d : minus(d)}. ${why}`);
+}
+
+function clampAll() {
+  S.warmth = Math.max(0, Math.min(100, S.warmth));
+  S.signal = Math.max(1, Math.min(3, S.signal));
+  S.fuel = Math.max(0, S.fuel);
+  S.food = Math.max(0, S.food);
+  S.battery = Math.max(0, Math.min(BATTERY_MAX, S.battery));
+}
+
+function applyFx(fx) {
+  if (fx.fuel) S.fuel += fx.fuel;
+  if (fx.food) S.food += fx.food;
+  if (fx.warmth) S.warmth += fx.warmth;
+  if (fx.signal) S.signal += fx.signal;
+  if (fx.battery) S.battery += fx.battery;
+  clampAll();
+}
+
+function fxChips(fx) {
+  const names = { fuel: "fuel", food: "food", warmth: "body heat", signal: "signal", battery: "charge" };
+  return Object.entries(fx).filter(([, v]) => v)
+    .map(([k, v]) => `<span class="${v > 0 ? "up" : "down"}">${v > 0 ? "+" + v : minus(v)} ${names[k]}</span>`).join("");
+}
+
+/* ---------- Status gauges ---------- */
+function renderStatus() {
+  const ticks = (n, cls) => `<span class="ticks ${cls}">${Array.from({ length: Math.min(12, Math.max(6, n)) },(_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
+  const bars = [1, 2, 3, 4].map((i) => `<i class="${i <= S.signal + 1 ? "on" : ""}"></i>`).join("");
+  const rows = {
+    fuel: `<span class="label">Fuel</span>${ticks(S.fuel, "fuel")}<span class="val">${S.fuel} ${S.fuel === 1 ? "load" : "loads"}</span>`,
+    food: `<span class="label">Food</span>${ticks(S.food, "food")}<span class="val">${S.food} ${S.food === 1 ? "ration" : "rations"}</span>`,
+    warmth: `<span class="label">Body heat</span><span class="bar ${S.warmth < 25 ? "low" : ""}"><span style="width:${S.warmth}%"></span></span><span class="val">${S.warmth} · ${warmthLabel(S.warmth)}</span>`,
+    battery: `<span class="label">Battery</span>${ticks(S.battery, "battery")}<span class="val">${S.battery} of ${BATTERY_MAX}</span>`,
+    signal: `<span class="label">Signal</span><span class="smeter" aria-hidden="true">${bars}</span><span class="val">${SIGNAL[S.signal]}</span>`,
+    trust: `<span class="label">Trust</span><span class="ticks trust" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => `<i class="${S.trust > 0 && i < S.trust ? "on" : S.trust < 0 && i < -S.trust ? "neg" : ""}"></i>`).join("")}</span><span class="val">${trustLabel(S.trust)}</span>`,
+  };
+  const now = { fuel: S.fuel, food: S.food, warmth: S.warmth, battery: S.battery, signal: S.signal, trust: S.trust };
+  $("#status").innerHTML = Object.entries(rows)
+    .map(([k, html]) => `<div class="gauge ${prevGauge[k] !== undefined && prevGauge[k] !== now[k] ? "pulse" : ""}">${html}</div>`).join("");
+  prevGauge = now;
+}
+
+function renderNightline() {
+  const el = $("#nightline");
+  if (S.phase === "intro") { el.innerHTML = "Winter shift · five nights"; return; }
+  if (S.phase === "end") { el.innerHTML = "<b>Shift over</b>"; return; }
+  const N = NIGHTS[S.night - 1];
+  if (S.phase === "morning") { el.innerHTML = `<b>Day ${S.night}</b> · morning · ${minus(N.temp + 6)} °C`; return; }
+  el.innerHTML = `<b>Night ${S.night} of 5</b> · ${N.sky} · ${minus(N.temp)} °C`;
+}
+
+/* ---------- Codebook and log ---------- */
+function addTerms(ids) {
+  (ids || []).forEach((id) => {
+    if (!S.terms.includes(id)) { S.terms.push(id); S.newTerms.push(id); }
+  });
+  if (S.newTerms.length) markTab("codebook");
+}
+
+function renderCodebook() {
+  const items = S.terms.map((id) => {
+    const t = TERMS[id];
+    const isNew = S.newTerms.includes(id);
+    return `<div class="cb-item">
+      <div class="cb-term">${esc(t.term)}${isNew ? '<span class="new">new</span>' : ""}</div>
+      <div class="cb-heard">${esc(t.who)}: “${esc(t.line)}”</div>
+      <label class="sr" for="note-${id}">Your note on ${esc(t.term)}</label>
+      <textarea id="note-${id}" data-note="${id}" rows="1" placeholder="What do you think it means?">${esc(S.notes[id] || "")}</textarea>
+    </div>`;
+  }).join("");
+  $("#panel-codebook").innerHTML = `<p class="empty" style="margin-bottom:12px">Words the network uses. Aune, last winter’s operator, left the first few. The notes are yours.</p><div class="cb">${items}</div>`;
+}
+
+function addLog(msg, res, extra) {
+  S.log.unshift({
+    id: msg.id, night: S.night, route: msg.from ? `${msg.from} → ${msg.to}` : msg.title,
+    text: res.log || "", status: res.stamp, pending: !!res.pending, outcome: null, tone: null, ...(extra || {}),
+  });
+}
+
+function resolveLog(ref, outcome, tone) {
+  const e = S.log.find((x) => x.id === ref);
+  if (e) { e.pending = false; e.outcome = outcome; e.tone = tone; }
+  markTab("log");
+}
+
+function renderLog() {
+  const p = $("#panel-log");
+  if (!S.log.length) { p.innerHTML = '<p class="empty">Nothing logged yet. Each message you handle lands here, with what came of it.</p>'; return; }
+  p.innerHTML = `<ul class="log">${S.log.map((e) => `<li>
+    <span class="meta">Night ${e.night} · ${esc(e.route)} · ${esc(e.status || "")}</span>
+    ${e.text ? `<span>${esc(e.text)}</span>` : ""}
+    ${e.pending ? '<span class="out tone-wait">Outcome not known yet</span>' : e.outcome ? `<span class="out tone-${e.tone}">${esc(e.outcome)}</span>` : ""}
+  </li>`).join("")}</ul>`;
+}
+
+/* ---------- Tabs ---------- */
+let currentTab = "map";
+function showTab(name) {
+  currentTab = name;
+  ["map", "codebook", "log"].forEach((t) => {
+    const tab = $("#tab-" + t);
+    tab.setAttribute("aria-selected", String(t === name));
+    $("#panel-" + t).hidden = t !== name;
+    if (t === name) { const d = tab.querySelector(".dot"); if (d) d.remove(); }
+  });
+  if (name === "codebook") { renderCodebook(); S.newTerms = []; }
+  if (name === "log") renderLog();
+}
+function markTab(name) {
+  if (currentTab === name) { if (name === "log") renderLog(); return; }
+  const tab = $("#tab-" + name);
+  if (!tab.querySelector(".dot")) tab.insertAdjacentHTML("beforeend", '<span class="dot" aria-label="(new)"></span>');
+}
+
+/* ---------- Window: snow outside ---------- */
+const snow = { flakes: [], w: 0, h: 0, ctx: null };
+function setupSnow() {
+  const c = $("#snow");
+  snow.ctx = c.getContext("2d");
+  const size = () => {
+    const r = c.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    snow.w = r.width; snow.h = r.height;
+    c.width = r.width * dpr; c.height = r.height * dpr;
+    snow.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  size();
+  window.addEventListener("resize", size);
+  for (let i = 0; i < 180; i++) snow.flakes.push({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.6, s: 0.4 + Math.random() });
+  const frame = () => { drawSnow(); if (!reduceMotion) requestAnimationFrame(frame); };
+  frame();
+}
+function drawSnow() {
+  const { ctx, w, h } = snow;
+  if (!ctx || !w) return;
+  const N = S && S.night ? NIGHTS[S.night - 1] : NIGHTS[0];
+  const storm = N.storm && S.phase !== "morning";
+  const count = storm ? 180 : S && S.night === 2 ? 90 : 45;
+  const wind = storm ? 2.6 : S && S.night === 2 ? 0.9 : 0.25;
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  const day = S && S.phase === "morning";
+  g.addColorStop(0, day ? "#8fa6b8" : "#0b1622");
+  g.addColorStop(1, day ? "#c9d6df" : "#1c2d3d");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = day ? "#e9eff3" : "#2a3a49";
+  ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(0, h * 0.72); ctx.lineTo(w * 0.3, h * 0.6); ctx.lineTo(w * 0.55, h * 0.7); ctx.lineTo(w * 0.8, h * 0.55); ctx.lineTo(w, h * 0.66); ctx.lineTo(w, h); ctx.fill();
+  ctx.strokeStyle = day ? "#3b4b58" : "#5b6d7c"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(w * 0.78, h * 0.56); ctx.lineTo(w * 0.78, h * 0.12); ctx.moveTo(w * 0.72, h * 0.22); ctx.lineTo(w * 0.84, h * 0.22); ctx.stroke();
+  ctx.fillStyle = "#f2b54a"; ctx.beginPath(); ctx.arc(w * 0.78, h * 0.12, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(240,246,250,0.9)";
+  for (let i = 0; i < count; i++) {
+    const f = snow.flakes[i];
+    if (!reduceMotion) {
+      f.y += (f.s * (storm ? 2.2 : 0.7)) / h;
+      f.x += (wind * f.s) / w;
+      if (f.y > 1) { f.y = 0; f.x = Math.random(); }
+      if (f.x > 1) f.x -= 1;
+    }
+    ctx.beginPath(); ctx.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function renderWindowCap() {
+  if (!S.night) { $("#wcap").textContent = "Outside · the ridge at night"; return; }
+  const N = NIGHTS[S.night - 1];
+  $("#wcap").textContent = `Outside · ${minus(S.phase === "morning" ? N.temp + 6 : N.temp)} °C${N.storm && S.phase !== "morning" ? " · storm" : ""}`;
+}
+
+/* ---------- Sound: static hiss and a two-tone call ---------- */
+const audio = { ctx: null, gain: null, on: false };
+function toggleSound() {
+  audio.on = !audio.on;
+  const b = $("#sound");
+  b.textContent = audio.on ? "Sound on" : "Sound off";
+  b.setAttribute("aria-pressed", String(audio.on));
+  try {
+    if (audio.on && !audio.ctx) {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1700; bp.Q.value = 0.6;
+      const gain = ctx.createGain(); gain.gain.value = 0;
+      src.connect(bp).connect(gain).connect(ctx.destination); src.start();
+      audio.ctx = ctx; audio.gain = gain;
+    }
+    if (audio.ctx) {
+      if (audio.on) audio.ctx.resume();
+      setHiss();
+    }
+  } catch (e) { b.textContent = "Sound unavailable"; }
+}
+function setHiss() {
+  if (!audio.ctx) return;
+  const listening = S && (S.phase === "radio" || S.phase === "band");
+  const storm = listening && S.night && NIGHTS[S.night - 1].storm;
+  const level = !audio.on ? 0 : listening ? (storm ? 0.05 : 0.022 + (3 - S.signal) * 0.008) : 0.01;
+  audio.gain.gain.setTargetAtTime(level, audio.ctx.currentTime, 0.3);
+}
+function chirp() {
+  if (!audio.on || !audio.ctx) return;
+  const ctx = audio.ctx;
+  [0, 0.12].forEach((t, i) => {
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.frequency.value = i ? 880 : 1046; o.type = "sine";
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+    g.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.09);
+    o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.1);
+  });
+}
+
+/* ---------- Static flicker ---------- */
+const NOISE = "▒░▓▚▞▒░";
+const noiseRun = () => Array.from({ length: 3 }, () => NOISE[(Math.random() * NOISE.length) | 0]).join("");
+function startFlicker() {
+  if (reduceMotion) return;
+  setInterval(() => {
+    document.querySelectorAll(".noise").forEach((n) => { if (Math.random() < 0.45) n.textContent = noiseRun(); });
+  }, 140);
+}
+/* ================= The tuning dial: scanning the band ================= */
+
+const fmtF = (khz) => (khz / 1000).toFixed(3);
+const pctF = (khz) => ((khz - BAND.min) / (BAND.max - BAND.min)) * 100;
+
+/* What can be heard right now: the faint call a "tune" card asks for,
+   or tonight's hidden signal while scanning. */
+function bandTargets() {
+  if (S.phase === "radio") {
+    const m = S.queue[S.idx];
+    return m && m.kind === "tune" ? [{ freq: m.target }] : [];
+  }
+  if (S.phase === "band" && S.scanning && SECRETS[S.night]) {
+    const m = SECRETS[S.night](S);
+    return S.found.some((x) => x.id === m.id) ? [] : [{ freq: m.freq, id: m.id }];
+  }
+  return [];
+}
+
+function tunerStrength() {
+  let s = 0, lock = null;
+  bandTargets().forEach((t) => {
+    const d = Math.abs(S.dial - t.freq);
+    s = Math.max(s, Math.max(0, 1 - d / 12));
+    if (d <= 1) lock = t;
+  });
+  return { s, lock };
+}
+
+function tunerHtml(listenAct) {
+  let scale = "";
+  for (let f = BAND.min; f <= BAND.max; f += 5) {
+    const major = f % 25 === 0;
+    scale += `<span class="tk ${major ? "major" : ""}" style="left:${pctF(f)}%"></span>`;
+    if (major && f > BAND.min && f < BAND.max) scale += `<span class="lb" style="left:${pctF(f)}%">${fmtF(f)}</span>`;
+  }
+  const marks = S.found.map((x) => `<span class="mark" style="left:${pctF(x.freq)}%" title="${esc(x.label)}"></span>`).join("");
+  return `<div class="tuner">
+    <div class="readout"><span class="freq" id="tune-freq">${fmtF(S.dial)}</span><span class="unit">MHz</span><span class="sig" id="tune-sig">Static</span></div>
+    <canvas class="scope" id="scope" aria-hidden="true"></canvas>
+    <div class="scale" id="scale" role="slider" tabindex="0" aria-label="Tuning dial. Arrow keys move 1 kilohertz, Page Up and Page Down move 10."
+      aria-valuemin="${BAND.min}" aria-valuemax="${BAND.max}" aria-valuenow="${S.dial}" aria-valuetext="${fmtF(S.dial)} megahertz">
+      ${scale}<span class="net" style="left:${pctF(BAND.net)}%">NET</span>${marks}<span class="needle" id="needle" style="left:${pctF(S.dial)}%"></span>
+    </div>
+    <div class="steps">
+      ${[-10, -1, 1, 10].map((d) => `<button type="button" class="btn quiet" data-act="tune" data-step="${d}">${d > 0 ? "+" : "−"}${Math.abs(d)} kHz</button>`).join("")}
+      <button type="button" class="btn" data-act="${listenAct}" id="tune-listen" disabled>Listen here</button>
+    </div>
+  </div>`;
+}
+
+function tuneTo(khz) {
+  S.dial = Math.round(Math.max(BAND.min, Math.min(BAND.max, khz)));
+  updateTuner();
+}
+
+function updateTuner() {
+  const scale = $("#scale");
+  if (!scale) return;
+  const { s, lock } = tunerStrength();
+  $("#needle").style.left = pctF(S.dial) + "%";
+  $("#tune-freq").textContent = fmtF(S.dial);
+  scale.setAttribute("aria-valuenow", S.dial);
+  scale.setAttribute("aria-valuetext", `${fmtF(S.dial)} megahertz`);
+  const sig = $("#tune-sig");
+  const onNet = Math.abs(S.dial - BAND.net) <= 1;
+  sig.textContent = lock ? "Locked on" : s >= 0.6 ? "A carrier. Closer…" : s >= 0.15 ? "Something there…" : onNet ? "Network channel · quiet" : "Static";
+  sig.classList.toggle("lock", !!lock);
+  $("#tune-listen").disabled = !lock;
+  setCarrier(s);
+  if (reduceMotion) { const cv = $("#scope"); if (cv) drawScope(cv, 0); }
+}
+
+/* ---------- Scope: noise fades and a carrier rises as you close in ---------- */
+let scopeRunning = false;
+function startScope() {
+  if (scopeRunning) return;
+  scopeRunning = true;
+  const frame = (t) => {
+    const cv = $("#scope");
+    if (!cv) { scopeRunning = false; stopCarrier(); return; }
+    drawScope(cv, t / 1000);
+    if (reduceMotion) { scopeRunning = false; return; }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function drawScope(cv, t) {
+  const r = cv.getBoundingClientRect();
+  if (!r.width) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = r.width, h = r.height, mid = h / 2;
+  const css = getComputedStyle(document.documentElement);
+  const { s, lock } = tunerStrength();
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = css.getPropertyValue("--rule").trim();
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+  ctx.strokeStyle = css.getPropertyValue(lock ? "--good" : "--lamp").trim();
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let x = 0; x <= w; x += 2) {
+    const noise = (Math.random() * 2 - 1) * (1 - s) * mid * 0.8;
+    const wave = Math.sin(x * 0.09 + t * 7) * Math.sin(x * 0.013 + t * 1.3) * s * mid * 0.8;
+    const y = mid + noise + wave;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+/* ---------- Sound: hiss gives way to a wavering carrier ---------- */
+const carrier = { osc: null, gain: null };
+function setCarrier(s) {
+  if (!audio.on || !audio.ctx) return;
+  const ctx = audio.ctx;
+  if (!carrier.osc) {
+    carrier.osc = ctx.createOscillator(); carrier.osc.type = "triangle"; carrier.osc.frequency.value = 420;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 5;
+    const depth = ctx.createGain(); depth.gain.value = 9;
+    lfo.connect(depth).connect(carrier.osc.frequency);
+    carrier.gain = ctx.createGain(); carrier.gain.gain.value = 0;
+    carrier.osc.connect(carrier.gain).connect(ctx.destination);
+    carrier.osc.start(); lfo.start();
+  }
+  carrier.gain.gain.setTargetAtTime(0.035 * s * s, ctx.currentTime, 0.08);
+  audio.gain.gain.setTargetAtTime(0.03 * (1 - 0.8 * s), ctx.currentTime, 0.08);
+}
+function stopCarrier() {
+  if (carrier.gain && audio.ctx) carrier.gain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.1);
+  setHiss();
+}
+
+/* ---------- Dial input: drag, arrow keys, step buttons ---------- */
+let dragging = null;
+function wireDial() {
+  const fromPointer = (e) => {
+    const r = dragging.getBoundingClientRect();
+    tuneTo(BAND.min + ((e.clientX - r.left) / r.width) * (BAND.max - BAND.min));
+  };
+  document.addEventListener("pointerdown", (e) => {
+    const sc = e.target.closest(".scale");
+    if (!sc) return;
+    dragging = sc;
+    try { sc.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or already-released pointer */ }
+    sc.focus({ preventScroll: true });
+    fromPointer(e);
+  });
+  document.addEventListener("pointermove", (e) => { if (dragging) fromPointer(e); });
+  const stop = () => { dragging = null; };
+  document.addEventListener("pointerup", stop);
+  document.addEventListener("pointercancel", stop);
+  document.addEventListener("keydown", (e) => {
+    if (!e.target.classList || !e.target.classList.contains("scale")) return;
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+    if (step) { e.preventDefault(); tuneTo(S.dial + step); }
+    else if (e.key === "Home") { e.preventDefault(); tuneTo(BAND.min); }
+    else if (e.key === "End") { e.preventDefault(); tuneTo(BAND.max); }
+  });
+}
+
+/* ---------- After the last call: the band step ---------- */
+function startBand() {
+  S.phase = "band";
+  S.scanning = !!S.scanPaid[S.night];
+  renderBand(true);
+}
+
+function renderBand(scroll) {
+  const last = S.night === 5;
+  const storm = NIGHTS[S.night - 1].storm;
+  const turnIn = `<button class="btn ${S.scanning ? "" : "quiet"}" type="button" data-act="turnin">${last ? "Finish the shift" : "Turn in for the night"}</button>`;
+  if (!S.scanning) {
+    setStage(`<article class="event"><span class="label">After the last call</span><h3>The network goes quiet</h3>
+      <p>${storm ? "The storm fills every frequency with its roar." : "Nothing more on the network channel tonight."} You could sit up in the cold and sweep the rest of the band, or bank the stove and sleep.</p>
+      <div class="row"><button class="btn" type="button" data-act="scan">Scan the band</button><span class="fx">${fxChips({ warmth: -SCAN_COST })}</span>${turnIn}</div></article>`, scroll);
+    focusFirst("[data-act='scan']");
+    return;
+  }
+  const sec = SECRETS[S.night] ? SECRETS[S.night](S) : null;
+  const heard = sec && S.found.some((x) => x.id === sec.id);
+  setStage(`<article class="event"><span class="label">Scanning ${fmtF(BAND.min)} to ${fmtF(BAND.max)} MHz</span><h3>Sweep the dial</h3>
+    <p class="tip">${heard ? "You’ve heard what was out there tonight." : "Most nights the band is empty. Sometimes it isn’t. Drag the dial and watch the scope."}</p>
+    ${tunerHtml("listenhere")}
+    <div class="row">${turnIn}</div></article>`, scroll);
+  startScope();
+  updateTuner();
+  focusFirst(".scale");
+}
+
+function scanBand() {
+  if (!S.scanPaid[S.night]) {
+    S.warmth -= SCAN_COST;
+    clampAll();
+    S.scanPaid[S.night] = true;
+    if (S.warmth <= 0) return fail();
+  }
+  S.scanning = true;
+  renderBand(false);
+}
+
+function listenHere() {
+  const { lock } = tunerStrength();
+  if (!lock || !lock.id) return;
+  const msg = SECRETS[S.night](S);
+  S.found.push({ id: msg.id, freq: msg.freq, label: `${msg.from}, ${fmtF(msg.freq)} MHz` });
+  S.phase = "radio";
+  S.extra = [...(S.extra || []), msg.id];
+  S.queue.push(msg);
+  S.idx = S.queue.length - 1;
+  openMessage();
+}
+
+function tuneListen() {
+  const msg = S.queue[S.idx];
+  if (!tunerStrength().lock) return;
+  addLog(msg, { stamp: "Tuned in", log: `Found a weak handheld on ${fmtF(msg.target)} MHz.` });
+  next();
+}
+
+function renderTune(msg) {
+  const c = S.cur;
+  setStage(`<article class="event"><span class="label">${msg.time} · off the network channel</span><h3>${esc(msg.title)}</h3><p>${esc(msg.text)}</p>
+    ${tunerHtml("tunelisten")}</article>`, c.fresh);
+  c.fresh = false;
+  startScope();
+  updateTuner();
+}
+
+function turnIn() {
+  stopCarrier();
+  endNight();
+}
+/* ================= Saving: the shift survives a closed tab ================= */
+
+const SAVE_KEY = "snowline-save";
+const SAVE_VERSION = 1;
+
+/* Everything in S is plain data except the night's queue of messages, which holds
+   functions. The queue is rebuilt from SCRIPT (and any hidden signal heard tonight)
+   when a save is restored. */
+function serialize() {
+  const { queue, ...rest } = S;
+  return { v: SAVE_VERSION, S: JSON.parse(JSON.stringify(rest)) };
+}
+
+function saveGame() {
+  if (!S || S.phase === "intro") return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) { /* storage unavailable: play on without saving */ }
+}
+
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || data.v !== SAVE_VERSION || !data.S || data.S.phase === "end") return null;
+    return data;
+  } catch (e) { return null; }
+}
+
+function saveSummary(s) {
+  const where = s.phase === "morning" ? `Day ${s.night}, morning`
+    : s.phase === "stove" ? `Night ${s.night} of 5, before the first call`
+    : s.phase === "band" ? `Night ${s.night} of 5, after the last call`
+    : `Night ${s.night} of 5, during the calls`;
+  return `${where} · body heat ${s.warmth} · ${s.fuel} fuel · ${s.food} food`;
+}
+
+function restore(data) {
+  S = data.S;
+  S.notes = { ...(S.notes || {}), ...loadNotes() };
+  S.extra = S.extra || [];
+  S.queue = [];
+  if (S.phase === "radio" || S.phase === "band") {
+    S.queue = SCRIPT[S.night - 1](S);
+    S.extra.forEach((id) => {
+      const m = SECRETS[S.night] && SECRETS[S.night](S);
+      if (m && m.id === id) S.queue.push(m);
+    });
+  }
+  prevGauge = {};
+  showTab(currentTab);
+  if (S.phase === "stove") return renderNightStart(true);
+  if (S.phase === "radio") {
+    if (!S.cur || S.idx >= S.queue.length) return startBand();
+    S.cur.fresh = true;
+    return renderMessage();
+  }
+  if (S.phase === "band") return renderBand(true);
+  if (S.phase === "morning") return renderMorning();
+  return renderEnding();
+}
+
+function resumeShift() {
+  const data = loadSave();
+  if (!data) return startGame();
+  try { restore(data); } catch (e) {
+    try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
+    S = newState(S ? S.notes : undefined);
+    renderIntro();
+    toast("That save couldn’t be read, so it was cleared. Start a new shift.");
+  }
+}
+/* ================= Flow and stage renderers ================= */
+
+function refresh() {
+  renderStatus(); renderNightline(); renderWindowCap(); setHiss();
+  if (currentTab === "log") renderLog();
+  saveGame();
+}
+
+function setStage(html, scroll = true) {
+  const st = $("#stage");
+  st.innerHTML = html;
+  refresh();
+  if (scroll && st.getBoundingClientRect().top < 0) st.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+}
+
+function focusFirst(sel) {
+  const el = document.querySelector(`#stage ${sel}`);
+  if (el) el.focus({ preventScroll: true });
+}
+
+/* ---------- Intro ---------- */
+function renderIntro() {
+  setStage(`<section class="hero">
+    <span class="label">A radio survival game · the first five nights</span>
+    <h2>Every call between the valley and the lake passes through you</h2>
+    <p class="lede">You’re the winter operator at Snowline, a relay station on the Halvard ridge. The ridge blocks Kessel from Kettle Lake, so their calls come to your set and you pass them on. The static eats words. The cold eats everything else.</p>
+    <ul class="rules">
+      <li><b>Read the static</b>Fill each gap from the letters you catch and what makes sense. Fix the antenna, or ask them to say again, and more letters come through.</li>
+      <li><b>Say how sure you are</b>Confirmed and wrong does real harm. “Please verify” is safe, but slow.</li>
+      <li><b>Stay alive</b>Every night burns fuel and body heat. The same fuel runs the generator that charges your radio. Each day you get one job.</li>
+    </ul>
+    ${resumeHtml()}
+  </section>`, false);
+}
+
+function resumeHtml() {
+  const saved = loadSave();
+  if (!saved) return '<div class="row"><button class="btn" type="button" data-act="start">Start the shift</button><span class="hint">About 15 minutes. Listen between the calls. Your progress saves as you play.</span></div>';
+  return `<div class="resume">
+    <span class="label">Your saved shift</span>
+    <p>${esc(saveSummary(saved.S))}</p>
+    <div class="row" id="resume-row"><button class="btn" type="button" data-act="resume">Continue the shift</button><button class="btn quiet" type="button" data-act="newshift">Start a new shift</button></div>
+    <div class="row" id="confirm-row" hidden><span class="hint">A new shift replaces the saved one.</span><button class="btn" type="button" data-act="confirmnew">Start over</button><button class="btn quiet" type="button" data-act="keepshift">Keep my shift</button></div>
+  </div>`;
+}
+
+/* ---------- Night: the stove ---------- */
+const STOVE_FLAVOR = [
+  "Your first night on the set. Aune, last winter’s operator, left the stove banked, a map on the wall and a few words in the codebook.",
+  "The wind has found every gap in the walls.",
+  "The storm hits the ridge at dusk. The whole cabin hums.",
+  "The storm has passed. The cold that follows is the still, deep kind.",
+  "Last night of the shift. The sky is full of stars.",
+];
+const STOVE = [
+  { id: "out", title: "Let it go out", desc: "Save every scrap of fuel.", cost: 0, heat: 0 },
+  { id: "low", title: "Bank it low", desc: "Enough to keep the ink from freezing.", cost: 1, heat: 10 },
+  { id: "warm", title: "Keep it warm", desc: "Warm hands, steady pencil.", cost: 2, heat: 20 },
+];
+
+function startNight() {
+  S.night++; S.phase = "stove"; S.day = null; S.report = [];
+  S.sel = { stove: S.fuel >= 1 ? "low" : "out", gen: false };
+  renderNightStart(true);
+  focusFirst(".choice[aria-pressed='true']");
+}
+
+function renderNightStart(scroll) {
+  const N = NIGHTS[S.night - 1];
+  const stove = STOVE.find((o) => o.id === S.sel.stove);
+  const card = (act, id, title, desc, fx, on, dis) => `<button class="choice" type="button" data-act="${act}" data-id="${id}" aria-pressed="${on}" ${dis ? "disabled" : ""}>
+      <span class="ct">${title}</span><span class="cd">${desc}</span><span class="fx">${fxChips(fx)}</span></button>`;
+  const stoves = STOVE.map((o) => {
+    const dis = S.fuel < o.cost;
+    return card("stove", o.id, o.title, dis ? "Not enough fuel." : o.desc, { fuel: -o.cost, warmth: o.heat - N.cold }, S.sel.stove === o.id, dis);
+  }).join("");
+  const full = S.battery >= BATTERY_MAX;
+  const genDis = full || S.fuel - stove.cost < GEN.cost;
+  const gens = card("gen", "off", "Leave it off", "The battery keeps what it has.", {}, !S.sel.gen, false)
+    + card("gen", "on", "Run it for an hour", full ? "The battery is already full." : genDis ? "Not enough fuel left after the stove." : "Charges the battery your transmitter needs to ask for a repeat.", { fuel: -GEN.cost, battery: Math.min(GEN.charge, BATTERY_MAX - S.battery) }, S.sel.gen, genDis);
+  const total = { fuel: -(stove.cost + (S.sel.gen ? GEN.cost : 0)), warmth: stove.heat - N.cold, battery: S.sel.gen ? Math.min(GEN.charge, BATTERY_MAX - S.battery) : 0 };
+  setStage(`<div class="sectionhead"><h2>Night ${S.night}</h2><p>${N.sky} · ${minus(N.temp)} °C</p></div>
+    <p class="tip">${STOVE_FLAVOR[S.night - 1]} Before the first call comes in, see to the stove and the generator.</p>
+    <span class="label">The stove</span>
+    <div class="choices">${stoves}</div>
+    <span class="label">The generator</span>
+    <div class="choices">${gens}</div>
+    <div class="row"><button class="btn" type="button" data-act="listen">Start listening</button><span class="hint">Tonight:</span><span class="fx">${fxChips(total)}</span></div>`, scroll);
+}
+
+function selectStove(id) {
+  S.sel.stove = id;
+  const cost = STOVE.find((o) => o.id === id).cost;
+  if (S.fuel - cost < GEN.cost) S.sel.gen = false;
+  renderNightStart(false);
+  focusFirst(`[data-act='stove'][data-id='${id}']`);
+}
+
+function selectGen(id) {
+  S.sel.gen = id === "on";
+  renderNightStart(false);
+  focusFirst(`[data-act='gen'][data-id='${id}']`);
+}
+
+function listen() {
+  const o = STOVE.find((x) => x.id === S.sel.stove);
+  S.fuel -= o.cost + (S.sel.gen ? GEN.cost : 0);
+  if (S.sel.gen) S.battery += GEN.charge;
+  S.warmth += o.heat - NIGHTS[S.night - 1].cold;
+  clampAll();
+  if (S.warmth <= 0) return fail();
+  S.phase = "radio";
+  S.queue = SCRIPT[S.night - 1](S);
+  S.extra = [];
+  S.idx = 0;
+  openMessage();
+}
+
+/* ---------- Transmissions ---------- */
+const nextGap = (msg) => (msg.gaps ? Object.keys(msg.gaps).find((k) => !S.cur.fills[k]) || null : null);
+
+function openMessage() {
+  const msg = S.queue[S.idx];
+  const level = {};
+  const fills = {};
+  if (msg.gaps) Object.entries(msg.gaps).forEach(([k, g]) => { level[k] = S.signal; if (S.signal >= 3) fills[k] = g.answer; });
+  S.cur = { fills, level, clear: !!msg.gaps && S.signal >= 3, active: null, done: null, fresh: true, repeats: 0, asked: [] };
+  S.cur.active = nextGap(msg);
+  addTerms(msg.terms);
+  chirp();
+  renderMessage();
+  focusFirst(".gap:not(.clear), .scale, [data-act='log'], [data-act='conf'], [data-act='reply'], [data-act='news'], [data-act='event']");
+}
+
+function renderMessage() {
+  const msg = S.queue[S.idx];
+  if (msg.kind === "event") return renderEvent(msg);
+  if (msg.kind === "tune") return renderTune(msg);
+  renderTx(msg);
+}
+
+function gapHtml(msg, k) {
+  const g = msg.gaps[k];
+  const c = S.cur;
+  if (c.level[k] >= 3) return `<span class="gap clear">${esc(g.answer)}</span>`;
+  const val = c.fills[k];
+  const active = c.active === k && !c.done;
+  if (val) {
+    return `<button type="button" class="gap filled ${active ? "active" : ""}" data-act="gap" data-gap="${k}" ${c.done ? "disabled" : ""} aria-label="Your reading: ${esc(val)}. Change it.">${esc(val)}</button>`;
+  }
+  const heard = g.heard[c.level[k] - 1];
+  const parts = heard.split("~");
+  const inner = parts.map((p, i) => `${p ? `<span class="frag">${esc(p)}</span>` : ""}${i < parts.length - 1 ? `<span class="noise" aria-hidden="true">${noiseRun()}</span>` : ""}`).join("");
+  return `<button type="button" class="gap ${active ? "active" : ""}" data-act="gap" data-gap="${k}" aria-label="Static. Heard ${esc(heard.replace(/~/g, "…"))}. Choose a word.">${inner}</button>`;
+}
+
+function renderTx(msg) {
+  const c = S.cur;
+  const fresh = c.fresh;
+  let wi = 0;
+  const words = (seg) => seg.split(/(\s+)/).map((p) => {
+    if (!p.trim()) return p;
+    if (!fresh || reduceMotion) return esc(p);
+    return `<span class="w" style="animation-delay:${Math.min(wi++ * 22, 1400)}ms">${esc(p)}</span>`;
+  }).join("");
+  const body = msg.text.split(/(\{[a-z]\})/).map((seg) => {
+    const m = seg.match(/^\{([a-z])\}$/);
+    return m ? gapHtml(msg, m[1]) : words(seg);
+  }).join("");
+  c.fresh = false;
+
+  const head = `<div class="tx-head">
+    <span>RX ${fmtF(msg.freq || BAND.net)} MHz · ${msg.time}</span>
+    <span class="route"><span class="call">${esc(msg.from)}</span><span aria-label="to">→</span><span class="call">${esc(msg.to)}</span></span>
+    ${msg.fromNote ? `<span>${esc(msg.fromNote)}</span>` : ""}
+    <span class="count">${msg.secret ? "Off the network" : `${S.idx + 1} of ${S.queue.length} tonight`}</span></div>`;
+
+  let work;
+  if (c.done) {
+    work = `<div class="stamp">${esc(c.done.stamp)}</div>${doneHtml(c.done)}`;
+  } else {
+    const left = msg.gaps ? Object.keys(msg.gaps).filter((k) => !c.fills[k]).length : 0;
+    const ready = left === 0;
+    const wait = ready ? "" : `<span class="hint">${left === 1 ? "One gap" : left + " gaps"} of static left to fill.</span>`;
+    const parts = [];
+    if (c.clear) parts.push('<p class="tip">Your signal is clear tonight. Every word came through.</p>');
+    else if (msg.tutorial) parts.push('<p class="tip"><b>Static ate part of this call.</b> The bold letters are what you caught. Pick the word that fits them and makes sense with the rest. Not sure? Ask them to say again. It costs one charge of battery.</p>');
+    if (msg.faint && !c.clear) parts.push('<p class="tip">A weak handheld, far off. Use everything you know: the map, the codebook, tonight’s other calls.</p>');
+    c.asked.forEach((a) => parts.push(`<p class="said">You: “Say again, word after ‘${esc(a.word)}’.” ${a.reply ? `${esc(a.who)}: “${esc(a.reply)}”` : `${esc(a.who)} repeats. More letters come through.`}</p>`));
+    if (c.active) {
+      const g = msg.gaps[c.active];
+      parts.push(`<div><span class="label">What came through here?</span>
+        <div class="opts" style="margin-top:6px">${g.options.map((o) => `<button type="button" class="opt" data-act="pick" data-word="${esc(o)}" aria-pressed="${c.fills[c.active] === o}">${esc(o)}</button>`).join("")}</div>
+        ${sayAgainHtml(msg)}</div>`);
+    } else if (msg.gaps && Object.keys(msg.gaps).some((k) => c.level[k] < 3)) {
+      parts.push('<p class="tip">Tap a word you wrote in to change it, or to ask for a repeat.</p>');
+    }
+    if (msg.kind === "log") parts.push(`<div class="row"><button class="btn" type="button" data-act="log" ${ready ? "" : "disabled"}>Log it</button>${wait}</div>`);
+    if (msg.kind === "relay") {
+      parts.push(`<div><span class="label">Relay to ${esc(msg.to)}. How sure are you?</span>
+        <div class="confs" style="margin-top:6px">${Object.entries(CONF).map(([k, v]) => `<button type="button" class="conf" data-act="conf" data-id="${k}" ${ready ? "" : "disabled"}><b>${esc(v.label)}</b><span>${esc(v.hint)}</span></button>`).join("")}</div>
+        ${wait ? `<div style="margin-top:6px">${wait}</div>` : ""}</div>`);
+    }
+    if (msg.kind === "reply") {
+      parts.push(`<div><span class="label">Your reply</span>
+        <div class="replies" style="margin-top:6px">${msg.replies.map((r) => `<button type="button" class="reply" data-act="reply" data-id="${r.id}" ${ready ? "" : "disabled"}>${esc(r.text)}</button>`).join("")}</div>
+        ${wait ? `<div style="margin-top:6px">${wait}</div>` : ""}</div>`);
+    }
+    if (msg.kind === "news") parts.push(`<div class="row"><button class="btn" type="button" data-act="news">${esc(msg.button)}</button></div>`);
+    work = parts.join("");
+  }
+
+  setStage(`<article class="tx ${msg.faint ? "faint" : ""}">${head}
+    <div class="tx-body"><p>${body}</p></div>
+    <div class="tx-work">${work}</div></article>`, fresh);
+}
+
+function doneHtml(d) {
+  const msg = S.queue[S.idx];
+  const last = S.idx === S.queue.length - 1;
+  const act = msg.secret ? "band" : "next";
+  const label = msg.secret ? "Back to the dial" : last ? "Finish tonight’s calls" : "Next transmission";
+  return `${d.answer ? `<p class="answer">You: “${esc(d.answer)}”</p>` : ""}
+    ${(d.reveals || []).map((r) => `<p class="outcome tone-${r.tone}"><span class="label">What came of your call on night ${r.night}</span>${esc(r.outcome)}</p>`).join("")}
+    ${d.note ? `<p class="tip">${esc(d.note)}</p>` : ""}
+    <div class="row"><button class="btn" type="button" data-act="${act}">${label}</button></div>`;
+}
+
+function renderEvent(msg) {
+  const c = S.cur;
+  setStage(`<article class="event"><span class="label">${msg.time}</span><h3>${esc(msg.title)}</h3><p>${esc(msg.text)}</p>
+    ${c.done ? `<div class="stamp">${esc(c.done.stamp)}</div>${doneHtml(c.done)}` : '<div class="row"><button class="btn" type="button" data-act="event">Let her in</button></div>'}
+  </article>`, c.fresh);
+  c.fresh = false;
+}
+
+/* ---------- Say again: spend a charge to hear a word more clearly ---------- */
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function wordBefore(msg, k) {
+  const last = msg.text.split(`{${k}}`)[0].replace(/\{[a-z]\}/g, " ").trim().split(/\s+/).pop() || "";
+  return last.replace(/[^\p{L}\p{N}’']/gu, "") || "the break";
+}
+
+function sayAgainHtml(msg) {
+  const c = S.cur;
+  const usedUp = msg.repeatLimit !== undefined && c.repeats >= msg.repeatLimit;
+  const flat = S.battery < 1;
+  const note = usedUp ? msg.repeatDone || "They can’t repeat it again."
+    : flat ? "Battery flat. Run the generator tomorrow night to recharge."
+    : `Costs 1 charge. You have ${S.battery}.${msg.repeatNote ? " " + msg.repeatNote : ""}`;
+  return `<div class="row" style="margin-top:10px"><button type="button" class="btn quiet" data-act="sayagain" ${usedUp || flat ? "disabled" : ""}>Say again, word after “${esc(wordBefore(msg, c.active))}”</button><span class="hint">${esc(note)}</span></div>`;
+}
+
+function sayAgain() {
+  const msg = S.queue[S.idx];
+  const c = S.cur;
+  const k = c.active;
+  if (!k || S.battery < 1 || (msg.repeatLimit !== undefined && c.repeats >= msg.repeatLimit)) return;
+  S.battery -= 1;
+  c.repeats += 1;
+  c.level[k] = Math.min(3, c.level[k] + 1);
+  const g = msg.gaps[k];
+  const cleared = c.level[k] >= 3;
+  const reply = !cleared ? "" : g.answer.includes(" ") ? `${cap(g.answer)}. I say again, ${g.answer}.` : `I spell: ${g.answer.toUpperCase().split("").join("-")}.`;
+  c.asked.push({ word: wordBefore(msg, k), who: msg.voice || msg.from, reply });
+  delete c.fills[k];
+  if (cleared) { c.fills[k] = g.answer; c.active = nextGap(msg); }
+  chirp();
+  renderMessage();
+  focusFirst(c.active ? ".opt" : "[data-act='log'], [data-act='conf'], [data-act='reply']");
+}
+
+function pick(word) {
+  const msg = S.queue[S.idx];
+  S.cur.fills[S.cur.active] = word;
+  S.cur.active = nextGap(msg);
+  renderMessage();
+  focusFirst(S.cur.active ? ".opt" : "[data-act='log'], [data-act='conf'], [data-act='reply']");
+}
+
+function submit(kind, id) {
+  const msg = S.queue[S.idx];
+  const c = S.cur;
+  let res;
+  if (kind === "news") {
+    const reveals = (msg.reveals || []).map((r) => {
+      const entry = S.log.find((x) => x.id === r.ref);
+      resolveLog(r.ref, r.outcome, r.tone);
+      addTrust(r.delta, r.delta > 0 ? "People heard you right." : "Your words went wrong out there.");
+      return { ...r, night: entry ? entry.night : S.night - 1 };
+    });
+    res = {
+      stamp: msg.answer ? "Answered" : msg.secret ? "Heard" : "Passed on",
+      log: msg.answer ? `Told Teo: “${msg.answer}”` : msg.secret ? `Heard ${msg.from} on ${fmtF(msg.freq)} MHz.` : "",
+    };
+    const extra = msg.onDone ? msg.onDone(S) : null;
+    if (extra && extra.toast) toast(extra.toast);
+    c.done = { stamp: res.stamp, reveals, answer: msg.answer };
+  } else if (kind === "event") {
+    res = msg.resolve(S);
+    if (res.toast) toast(res.toast);
+    c.done = { stamp: res.stamp };
+  } else {
+    res = msg.resolve(S, c.fills, id);
+    if (res.toast) toast(res.toast);
+    const note = kind === "relay" ? `Sent to ${msg.to}. You won’t know how it went until someone tells you.`
+      : kind === "reply" ? "Her carrier drops out mid-word. Nothing more tonight." : "";
+    c.done = { stamp: res.stamp, note };
+  }
+  addLog(msg, res);
+  renderMessage();
+  focusFirst("[data-act='next'], [data-act='band']");
+}
+
+function next() {
+  S.idx++;
+  if (S.idx < S.queue.length) return openMessage();
+  startBand();
+}
+
+/* ---------- Morning and the day's one job ---------- */
+function endNight() {
+  S.report = [];
+  if (NIGHTS[S.night - 1].storm && S.signal > 1) {
+    S.signal -= 1;
+    S.report.push({ tone: "bad", text: "Ice on the mast. The storm knocked your signal down a step." });
+  }
+  if (S.night === 5) return finish();
+  S.phase = "morning";
+  const need = S.wrenHere ? 2 : 1;
+  if (S.food >= need) {
+    S.food -= need; S.warmth += 4;
+    S.report.push({ tone: "good", text: S.wrenHere ? "You and Wren share hot oats. +4 body heat." : "Hot oats on the stove. +4 body heat." });
+  } else {
+    S.food = 0; S.warmth -= 10;
+    S.report.push({ tone: "bad", text: "Nothing left to eat. You go hungry. −10 body heat." });
+  }
+  clampAll();
+  if (S.warmth <= 0) return fail();
+  S.day = null;
+  renderMorning();
+}
+
+function dayActions() {
+  const list = DAY_ACTIONS.map((a) => ({ id: a.id, title: a.title, desc: a.desc(S), fx: a.effect(S), dis: a.disabled ? a.disabled(S) : "" }));
+  if (S.night === 2 && S.flags.drop) {
+    list.unshift({ id: "drop", title: `Go out to the ${S.flags.drop.site} for MAPLE’s crate`, desc: "MAPLE drops at first light. The wind takes anything left lying.", fx: { warmth: -8 }, extra: "Fuel and food, if it’s there", dis: "" });
+  }
+  if (S.flags.cache && !S.flags.cacheDug) {
+    list.push({ id: "cache", title: `Dig at the ${S.flags.cache.stake} stake in the Hollow`, desc: "Aune’s old cache, if the trappers had it right.", fx: { warmth: -6 }, extra: "Fuel and food, if it’s there", dis: "" });
+  }
+  return list;
+}
+
+function renderMorning() {
+  const N = NIGHTS[S.night - 1];
+  const head = `<div class="sectionhead"><h2>Day ${S.night}</h2><p>Morning · ${minus(N.temp + 6)} °C</p></div>
+    <ul class="report">${S.report.map((r) => `<li class="tone-${r.tone}">${esc(r.text)}</li>`).join("")}</ul>`;
+  if (S.day) {
+    setStage(`${head}<article class="event"><h3>${esc(S.day.title)}</h3><p>${esc(S.day.text)}</p><span class="fx">${fxChips(S.day.fx)}</span>
+      <div class="row"><button class="btn" type="button" data-act="night">Start night ${S.night + 1}</button></div></article>`, false);
+    focusFirst("[data-act='night']");
+    return;
+  }
+  const T = NIGHTS[S.night];
+  const cards = dayActions().map((a) => `<button class="choice" type="button" data-act="day" data-id="${a.id}" ${a.dis ? "disabled" : ""}>
+    <span class="ct">${esc(a.title)}</span><span class="cd">${esc(a.dis || a.desc)}</span>
+    <span class="fx">${a.extra ? `<span class="up">${esc(a.extra)}</span>` : ""}${fxChips(a.fx)}</span></button>`).join("");
+  setStage(`${head}<p class="tip">One job before dark. The sky says tonight: ${esc(T.sky.toLowerCase())}, ${minus(T.temp)} °C.</p><div class="choices">${cards}</div>`);
+  focusFirst(".choice:not([disabled])");
+}
+
+function doDay(id) {
+  let title, text, fx;
+  if (id === "drop") {
+    const site = S.flags.drop.site;
+    title = `Out to the ${site}`;
+    if (S.flags.drop.ok) {
+      fx = { fuel: 4, food: 3, battery: 2, warmth: -8 };
+      text = "The crate is half buried on the saddle, its orange flag snapping in the wind. Coal, oats, tinned fish, candles, and a charged battery pack.";
+      if (S.trust >= 2) { fx.warmth += 10; text += " Taped to the lid: “Heard you’ve been reliable. Coffee’s on me. M.”"; }
+      S.flags.crate = "got";
+    } else {
+      fx = { warmth: -10 };
+      text = `You search the ${site} until your hands go numb. Only drifts. Somewhere the wind is taking your crate apart.`;
+      S.flags.crate = "missed";
+    }
+  } else if (id === "cache") {
+    const { stake, ok } = S.flags.cache;
+    S.flags.cacheDug = true;
+    title = `The ${stake} stake`;
+    fx = ok ? { fuel: 3, food: 1, warmth: -6 } : { warmth: -6 };
+    text = ok ? "Under the red stake, a tarp. Under the tarp, two cans of kerosene and a tin of biscuits, and a note in Aune’s hand: “For whoever’s next. Keep the set warm.”"
+      : `Nothing under the ${stake} stake but frozen moss. Somewhere in the Hollow, Aune’s cache keeps its secret.`;
+  } else {
+    const a = DAY_ACTIONS.find((x) => x.id === id);
+    fx = a.effect(S); title = a.title;
+    text = {
+      wood: S.wrenHere ? "Wren works the other end of the saw. The stack by the stove is taller than either of you." : "You dig the pile out and stack it by the stove.",
+      mast: "Forty rungs up in the wind. You re-seat the coax and knock the rime off the dipole.",
+      rest: "You sleep, eat, and let the stove do its work.",
+    }[id];
+  }
+  applyFx(fx);
+  if (S.warmth <= 0) return fail();
+  S.day = { title, text, fx };
+  renderMorning();
+}
+
+/* ---------- Endings ---------- */
+function finish() { S.phase = "end"; renderEnding(); }
+function fail() { S.failed = true; S.phase = "end"; renderEnding(); }
+
+function renderEnding() {
+  if (S.failed) {
+    setStage(`<section class="ending"><div class="sectionhead"><h2>Snowline goes quiet</h2><p>Night ${S.night}</p></div>
+      <p class="lede">You couldn’t hold the cold off. On the last of the battery you call MAPLE, and at first light the plane takes you off the ridge. The set stays silent for the rest of the winter.</p>
+      <p class="tip">Body heat runs down every night. The stove, breakfast and MAPLE’s crate are what hold it up.</p>
+      <div class="row"><button class="btn" type="button" data-act="restart">Try the shift again</button><span class="hint">Your codebook notes stay.</span></div></section>`);
+    focusFirst("[data-act='restart']");
+    return;
+  }
+  const rep = shiftReport(S);
+  const notes = S.terms.filter((id) => (S.notes[id] || "").trim());
+  setStage(`<section class="ending">
+    <div class="sectionhead"><h2>Shift report</h2><p>Snowline Relay · nights 1–5</p></div>
+    <p class="lede">At first light, MAPLE’s engine comes up the valley. ${esc(rep.closing)}</p>
+    <ul class="lines">${rep.lines.map((l) => `<li><span class="who">${esc(l.who)}</span><span class="tone-${l.tone}">${esc(l.text)}</span></li>`).join("")}
+      <li><span class="who">You</span><span>Body heat ${S.warmth}, ${warmthLabel(S.warmth).toLowerCase()}. ${S.fuel} fuel and ${S.food} food left, battery at ${S.battery} of ${BATTERY_MAX}. The network calls you: ${trustLabel(S.trust).toLowerCase()}.</span></li>
+      <li><span class="who">The band</span><span>You found ${S.found.length} of ${Object.keys(SECRETS).length} hidden signals.${S.found.length < Object.keys(SECRETS).length ? " The rest are still out there." : " Nothing on the band got past you."}</span></li></ul>
+    ${notes.length ? `<div><span class="label">Your codebook</span><ul class="report" style="margin-top:6px">${notes.map((id) => `<li><b>${esc(TERMS[id].term)}</b>: <span class="notes-recap">${esc(S.notes[id])}</span></li>`).join("")}</ul></div>` : ""}
+    <div class="row"><button class="btn" type="button" data-act="restart">Play the shift again</button><span class="hint">Try a different call and see what changes.</span></div>
+  </section>`);
+  focusFirst("[data-act='restart']");
+}
+
+/* ---------- Wiring and boot ---------- */
+function startGame() {
+  S = newState(S ? S.notes : undefined);
+  prevGauge = {};
+  showTab(currentTab);
+  startNight();
+}
+
+function wire() {
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b || b.disabled) return;
+    const act = b.dataset.act;
+    if (act === "start" || act === "restart" || act === "confirmnew") startGame();
+    else if (act === "resume") resumeShift();
+    else if (act === "newshift") { $("#resume-row").hidden = true; $("#confirm-row").hidden = false; focusFirst("[data-act='confirmnew']"); }
+    else if (act === "keepshift") { $("#confirm-row").hidden = true; $("#resume-row").hidden = false; focusFirst("[data-act='resume']"); }
+    else if (act === "stove") selectStove(b.dataset.id);
+    else if (act === "gen") selectGen(b.dataset.id);
+    else if (act === "listen") listen();
+    else if (act === "sayagain") sayAgain();
+    else if (act === "tune") tuneTo(S.dial + Number(b.dataset.step));
+    else if (act === "scan") scanBand();
+    else if (act === "listenhere") listenHere();
+    else if (act === "tunelisten") tuneListen();
+    else if (act === "band") { S.phase = "band"; renderBand(true); }
+    else if (act === "turnin") turnIn();
+    else if (act === "gap") { S.cur.active = b.dataset.gap; renderMessage(); focusFirst(".opt"); }
+    else if (act === "pick") pick(b.dataset.word);
+    else if (act === "log") submit("log");
+    else if (act === "conf") submit("relay", b.dataset.id);
+    else if (act === "reply") submit("reply", b.dataset.id);
+    else if (act === "news") submit("news");
+    else if (act === "event") submit("event");
+    else if (act === "next") next();
+    else if (act === "day") doDay(b.dataset.id);
+    else if (act === "night") startNight();
+  });
+  document.addEventListener("input", (e) => {
+    const id = e.target.dataset && e.target.dataset.note;
+    if (id) { S.notes[id] = e.target.value; saveNotes(); }
+  });
+  ["map", "codebook", "log"].forEach((t) => $("#tab-" + t).addEventListener("click", () => showTab(t)));
+  $("#sound").addEventListener("click", toggleSound);
+}
+
+/* When the artifact is republished while open, the viewer hands the old page's
+   snapshot to the new one, so a shift in progress carries straight over. */
+function start(data) {
+  wire();
+  wireDial();
+  let restored = false;
+  if (data && data.save) { try { restore(data.save); restored = true; } catch (e) { restored = false; } }
+  if (!restored) { S = newState(); renderIntro(); }
+  setupSnow();
+  startFlicker();
+}
+
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ save: S && S.phase !== "intro" ? serialize() : null }));
+if (hot && hot.ready) hot.ready(start);
+else start((hot && hot.data) || {});
+</script>

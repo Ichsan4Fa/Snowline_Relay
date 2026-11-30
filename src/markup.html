@@ -1,0 +1,70 @@
+<div class="app" id="app">
+  <header class="topbar">
+    <h1 class="brand">Snowline Relay<small>Halvard Range · 4.215 MHz</small></h1>
+    <div class="nightline" id="nightline">Winter shift · five nights</div>
+    <button class="ghost" id="sound" type="button" aria-pressed="false">Sound off</button>
+  </header>
+
+  <section class="status" id="status" aria-label="Station status"></section>
+
+  <main class="desk" id="stage"></main>
+
+  <aside class="side">
+    <div class="window">
+      <canvas id="snow" aria-hidden="true"></canvas>
+      <span class="cap" id="wcap">Outside</span>
+    </div>
+    <div>
+      <div class="tabs" role="tablist" aria-label="Station papers">
+        <button class="tab" type="button" role="tab" id="tab-map" aria-selected="true" aria-controls="panel-map">Map</button>
+        <button class="tab" type="button" role="tab" id="tab-codebook" aria-selected="false" aria-controls="panel-codebook">Codebook</button>
+        <button class="tab" type="button" role="tab" id="tab-log" aria-selected="false" aria-controls="panel-log">Log</button>
+      </div>
+      <div class="panel map" id="panel-map" role="tabpanel" aria-labelledby="tab-map">
+        <svg viewBox="0 0 320 262" role="img" aria-label="Map of the Halvard ridge: Snowline station at the top with the Saddle to its north and the Hollow to its west. The spine trail runs south past the old fire tower down to Kessel. Kettle Lake lies to the south-east, with Otter camp on its east shore and the inlet at its south end.">
+          <g class="contour">
+            <ellipse cx="165" cy="74" rx="128" ry="56" transform="rotate(-8 165 74)"></ellipse>
+            <ellipse cx="164" cy="72" rx="98" ry="41" transform="rotate(-8 164 72)"></ellipse>
+            <ellipse cx="162" cy="70" rx="68" ry="27" transform="rotate(-8 162 70)"></ellipse>
+            <ellipse cx="161" cy="69" rx="38" ry="14" transform="rotate(-8 161 69)"></ellipse>
+            <circle cx="276" cy="34" r="26"></circle>
+            <circle cx="276" cy="34" r="15"></circle>
+            <circle cx="276" cy="34" r="6"></circle>
+            <ellipse cx="136" cy="142" rx="22" ry="13"></ellipse>
+          </g>
+          <path class="lake" d="M206 156 C214 134 262 130 282 148 C300 168 292 204 264 213 C238 221 216 208 208 194 C200 180 199 168 206 156 Z"></path>
+          <path class="trail" d="M160 78 C152 100 142 118 136 140 S100 200 70 224"></path>
+          <path class="trail" style="opacity:.55" d="M168 80 C200 92 236 104 280 136"></path>
+          <g class="cairn">
+            <circle cx="155" cy="96" r="1.8"></circle><circle cx="146" cy="117" r="1.8"></circle>
+            <circle cx="126" cy="166" r="1.8"></circle><circle cx="108" cy="188" r="1.8"></circle><circle cx="90" cy="207" r="1.8"></circle>
+          </g>
+          <path class="pt" d="M158 30 l4 4 l-4 4 l-4 -4 Z"></path>
+          <text x="167" y="31" class="big">The Saddle</text><text x="167" y="41" class="minor">flat col</text>
+          <path class="pt" d="M96 78 l4 4 l-4 4 l-4 -4 Z"></path>
+          <text x="40" y="76" class="big">The Hollow</text><text x="52" y="94" class="minor">snow dip</text>
+          <path class="pt" d="M136 134 l5 9 h-10 Z"></path>
+          <text x="80" y="128" class="big">Old fire tower</text><text x="146" y="152" class="minor">on a knoll</text>
+          <circle class="home" cx="160" cy="74" r="5"></circle>
+          <line x1="160" y1="69" x2="160" y2="54" stroke="currentColor" style="stroke:var(--ink)" stroke-width="1.4"></line>
+          <text x="170" y="72" class="big">SNOWLINE</text><text x="170" y="82" class="minor">you, and the mast</text>
+          <text x="108" y="108" class="minor" transform="rotate(-62 108 108)">the spine</text>
+          <circle class="pt" cx="284" cy="139" r="3"></circle>
+          <text x="244" y="126" class="big">Otter camp</text>
+          <text x="226" y="176" class="minor">Kettle Lake</text>
+          <text x="250" y="228" class="minor">inlet</text>
+          <path d="M262 213 q4 8 0 14" fill="none" style="stroke:var(--contour)" stroke-width="1"></path>
+          <rect class="pt" x="63" y="220" width="7" height="7"></rect>
+          <text x="28" y="242" class="big">Kessel</text><text x="28" y="252" class="minor">Hearth clinic</text>
+          <text x="178" y="254" class="minor">South strip (MAPLE) ↓</text>
+          <path class="north" d="M22 44 V18 M17 25 L22 18 L27 25"></path>
+          <text x="18" y="56" class="big">N</text>
+        </svg>
+        <p class="mapnote">Dashed line: the spine trail, with cairns. Faint dashes: the long way round to Otter camp.</p>
+      </div>
+      <div class="panel" id="panel-codebook" role="tabpanel" aria-labelledby="tab-codebook" hidden></div>
+      <div class="panel" id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden></div>
+    </div>
+  </aside>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>

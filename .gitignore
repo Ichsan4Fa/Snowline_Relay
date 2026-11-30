@@ -1,0 +1,22 @@
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Node: tools/serve.js needs no packages, but keep any future installs out
+node_modules/
+npm-debug.log*
+*.log
+
+# Local environment and secrets
+.env
+.env.*
+
+# Claude Code: personal settings stay local; launch.json (the preview server) is shared
+.claude/settings.local.json
