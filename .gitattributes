@@ -1,0 +1,5 @@
+# Let Git normalize line endings for text files
+* text=auto
+
+# Shell scripts keep Unix line endings on every checkout, or bash fails on them
+*.sh text eol=lf
